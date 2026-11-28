@@ -21465,8 +21465,8 @@ keybind = alt+b=text:\x02
 # cmd + d           垂直拆分
 # cmd + shift + d   水平拆分
 # cmd + opt + 方向键  在拆分窗口间移动
-# 缩/放拆分的窗口，便于使用 Claude Code，左窗口编程，右窗口验证，太小就缩放
-keybind = cmd+shift+f=toggle_split_zoom
+# 切换缩放拆分的窗口为全屏，便于使用 Claude Code，拆分窗口太小就缩放
+keybind = cmd+shift+z=toggle_split_zoom
 # 拆分窗口1:1，如果搞乱了就用这个
 keybind = cmd+shift+e=equalize_splits
 
