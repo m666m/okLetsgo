@@ -597,7 +597,7 @@ fi
 #######################
 # 功能增强：Ghostty 终端手动设置 Shell 集成
 # Ghostty shell integration for Bash. This should be at the top of your bashrc!
-if [[ $_MYPROMPT_CURRENT_SHELL != 'zsh' && -n "${GHOSTTY_RESOURCES_DIR}" ]]; then
+if [[ $_MYPROMPT_CURRENT_SHELL = 'bash' && -n "${GHOSTTY_RESOURCES_DIR}" ]]; then
     builtin source "${GHOSTTY_RESOURCES_DIR}/shell-integration/bash/ghostty.bash"
 fi
 
@@ -898,6 +898,7 @@ alias sshs='echo "[跳过其它各种协商使用密码连接主机]" >&2; ssh -
 alias sshme='echo "[断开ssh连接复用]" >&2; ssh -O exit'
 alias sshmn='echo "[不使用ssh连接复用]" >&2; ssh -o "ControlPath=no"'
 alias sshk='echo "[使用kitty连接无terminfo的sshd服务器]" >&2; kitty +kitten ssh'
+alias sshg='echo "[使用ghostty连接无terminfo的sshd服务器]" >&2; ghostty +ssh --'
 alias ssht='echo "[ssh 连接tart虚拟机]" >&2;ssh uv@$(tart ip tahoe-base)'
 
 # curl

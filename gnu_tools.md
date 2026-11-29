@@ -12852,9 +12852,9 @@ kitty 使用 gpu 进行显示加速的本地终端模拟器，只能在 Linux/Ma
 
     已知问题：关闭 kitty 后干扰中文输入法在其它软件中打不上字，需要再打开 kitty
 
-    ssh问题：有时 ssh 连接到远程计算机时，可能会报错终端未知或打开终端失败。是因为 Kitty terminfo 文件（curses 库中处理特定终端功能的一组例程）在远程服务器上不可用，解决办法如下：
+    ssh问题：有时 ssh 连接到远程计算机时，可能会报错终端未知或打开终端失败。是因为 Kitty terminfo 文件（curses 库中处理特定终端功能的一组例程）在远程服务器上不可用，参见 [不常见终端模拟器可能会遇到 terminfo 问题]，解决办法如下：
 
-        alias sshk="kitty +kitten ssh" 然后使用 ssh 执行 `sshk user@host` 即可
+        alias sshk="kitty +kitten ssh" 然后执行 `sshk user@host` 代替 ssh 命令即可
 
     配置说明
 
@@ -19995,28 +19995,6 @@ pacman 命令较多，常用的命令如下：
 
 ### 其他终端模拟器
 
-不常见终端模拟器可能会遇到 terminfo 问题
-
-    https://ttys3.dev/post/kitty/
-
-    如果你尝试 ssh 到远程机器, 可能会发现你本机的 zsh 报错:
-
-        /home/user007/.zsh_compatible:bindkey:2: cannot bind to an empty key sequence
-
-    这个问题其实不只存在于 kitty, 任何有自己独立的 terminfo 的 terminal (且其信息没有在 ncurses 中内置), 基本上都会有这个问题. 比如 Alacritty 也有这个问题.
-
-    这个问题在官方faq文档里面也有说明:
-
-    I get errors about the terminal being unknown or opening the terminal failing when SSHing into a different computer?
-
-    This happens because the kitty terminfo files are not available on the server. You can ssh in using the following command which will automatically copy the terminfo files to the server:
-
-        kitty +kitten ssh myserver
-
-    This ssh kitten takes all the same command line arguments as ssh, you can alias it to ssh in your shell’s rc files to avoid having to type it each time:
-
-        alias ssh="kitty +kitten ssh"
-
 WindTerm 基于 C 开发的开源终端模拟器，支持多个平台，支持终端多路复用，绿色不需要安装。速度快，兼容性较好，左侧就是文件夹树方便 sftp，支持 lrzsz 的文件拖放传送，命令行输出还支持标签折叠
 
     https://github.com/kingToolbox/WindTerm
@@ -20087,6 +20065,28 @@ Supper Putty
     别用了：最新的版本调用 git bash，粘贴脚本文件内容，随机添加字符，在 tmux 下发生的更频繁。
 
     https://github.com/jimradford/superputty
+
+#### 不常见终端模拟器可能会遇到 terminfo 问题
+
+    https://ttys3.dev/post/kitty/
+
+如果你尝试 ssh 到远程机器, 可能会发现你本机的 zsh 报错:
+
+    /home/user007/.zsh_compatible:bindkey:2: cannot bind to an empty key sequence
+
+这个问题其实不只存在于 kitty, 任何有自己独立的 terminfo 的 terminal (且其信息没有在 ncurses 中内置), 基本上都会有这个问题. 比如 Alacritty 也有这个问题.
+
+这个问题在官方faq文档里面也有说明:
+
+I get errors about the terminal being unknown or opening the terminal failing when SSHing into a different computer?
+
+This happens because the kitty terminfo files are not available on the server. You can ssh in using the following command which will automatically copy the terminfo files to the server:
+
+    kitty +kitten ssh myserver
+
+This ssh kitten takes all the same command line arguments as ssh, you can alias it to ssh in your shell’s rc files to avoid having to type it each time:
+
+    alias ssh="kitty +kitten ssh"
 
 #### ConEmu 和 Cmder
 
@@ -21413,15 +21413,17 @@ Quake Mode: 可以设置用热键启动一个 iterm2 窗口，如果全局生效
 
 shell 集成带来的几个快捷操作：
 
-    按住 cmd 三连击鼠标自动选择当前命令行的输出
+    https://ghostty.org/docs/features/shell-integration
+
+    按住 cmd 三连击鼠标自动选择当前命令行的全部输出，二连击选择输出中的当前行
 
     在命令行快速移动光标，option+click 直接把光标移动到你的点击位置
+
+    类似 kitty [不常见终端模拟器可能会遇到 terminfo 问题]，支持 `ghostty +ssh` 的形式在 ssh 连接时即设置 terminfo，支持颜色的正常显示、热键绑定等，可设置别名 `alias ssh='ghostty +ssh --'` https://ghostty.org/docs/features/ssh#shell-integration
 
 目前发现的缺陷：
 
     只是字符输出无法超过3200行
-
-    卡系统热键 cmd+tab 导致无法切换任务
 
 Ghostty 常用命令速查
 
