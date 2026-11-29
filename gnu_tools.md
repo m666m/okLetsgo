@@ -21406,10 +21406,16 @@ Quake Mode: 可以设置用热键启动一个 iterm2 窗口，如果全局生效
 
     没有 Quake Dropdown 的视觉效果，而且切换不变。
 
-3、Ghostty 跟系统自带终端一样快，切换子窗口顺滑
+3、Ghostty 比系统自带终端快
 
     https://ghostty.org/
         https://github.com/ghostty-org/ghostty
+
+shell 集成带来的几个快捷操作：
+
+    按住 cmd 三连击鼠标自动选择当前命令行的输出
+
+    在命令行快速移动光标，option+click 直接把光标移动到你的点击位置
 
 目前发现的缺陷：
 
@@ -21427,10 +21433,13 @@ Ghostty 常用命令速查
 
     重载配置（无需重启）：Cmd + Shift + ,
 
-Ghostty 配置文件 ~/.config/ghostty/config，其实不需要，菜单栏选择 Settings 就打开了，把下面的内容填进去就可以了：
+Ghostty 配置文件 ~/.config/ghostty/config，其实菜单栏选择 Settings 就打开了：
 
 ```ini
 # https://ghostty.org/docs/config/reference
+
+# 窗口最大化
+maximize = true
 
 # 字体
 font-family = "MesloLGS NF"
@@ -21443,6 +21452,10 @@ font-size = 13
 # Tomorrow Night Burns.  Tomorrow Night Eighties
 theme = light:Nord,dark:Nord Wave
 
+# 不使用独立的“选择剪贴板”，所有的复制粘贴就是到系统剪贴板
+# 避免操作的繁琐：默认情况下，Cmd + V 粘贴的是系统剪贴板，而 Cmd + Shift + V 专门用于粘贴“选择剪贴板”里的内容。
+copy-on-select = clipboard
+
 # 光标透明
 # 禁用 shell 的方案才能自己设置光标风格
 shell-integration-features = no-cursor
@@ -21452,8 +21465,8 @@ cursor-color = "#ffa500"
 #adjust-cursor-thickness = 2200%
 #cursor-opacity = 0.8
 
-# 缓冲多少字节的历史记录
-scrollback-limit = 104857600
+# 缓冲多少字节的滚动历史记录
+scrollback-limit = 100000000
 
 # Quake 风格下拉终端需要手动设置热键，如果全局生效会要求开启操作系统权限
 keybind = global:option+grave_accent=toggle_quick_terminal
@@ -21467,7 +21480,7 @@ keybind = alt+b=text:\x02
 # cmd + opt + 方向键  在拆分窗口间移动
 # 切换缩放拆分的窗口为全屏，便于使用 Claude Code 一半编程一半对话，拆分窗口临时放大查看用
 keybind = cmd+shift+z=toggle_split_zoom
-# 拆分窗口1:1，如果搞乱了就用这个
+# 拆分窗口恢复为 1:1，如果搞乱了就用这个
 keybind = cmd+shift+e=equalize_splits
 
 ```

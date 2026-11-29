@@ -3,13 +3,12 @@
 #####################################################################
 # 适用于 Linux bash/zsh、Windows git bash(mintty.exe)，macOS bash/zsh（未完全测试）
 #
-# 1、为了方便设置统一在本文件。
-#   alias和路径设置等本该放到 .bashrc 文件。
-#   本文件不用于 zsh 设置，但可以在 .zshrc 设置中被 `source`，以方便保持命令行使用习惯。
+# 1、为了方便，所有设置统一在本文件，如 alias 和路径设置等本该放到 .bashrc 文件。
+#   本文件不用于 zsh 设置，但可以在 .zshrc 设置中被 `source` 引用，以保持命令行使用习惯。
 #
 # 2、可直接部署到远程服务器
 #   ssh user@server "tee .bash_profile" < bash_profile.sh
-#   如果遇到  $'\r': command not found
+#   如果遇到  $'\r': command not found，先去除 dos 格式控制符号：
 #       ssh user@server "sed -i 's/\r$//' .bash_profile"
 #
 # 3、使用前需要手工调整的地方：
@@ -18,18 +17,30 @@
 #
 #       如果在网络不卡的环境，应该屏蔽掉函数 poor_connection 的执行
 #
-# 4、脚本比较长，其实结构不复杂
-#   先引用配置文件配置几个环境变量，非交互式登录至此就退出了，
-#   后面的设置都是给交互式登录，为了使用习惯的用户自定义设置：
-#   一、准备环境信息，方便后面使用
-#   二、适用性方面的调整和环境设置，涉及颜色方案、字符编码、常用工具设置等
-#   三、常用命令的惯用法用别名和函数封装起来，方便日常使用
-#   四、双行彩色命令行提示符，显示当前路径、git分支、python环境名等
-#
-# 5、别人的配置文件参考大全
+# 别人的配置文件参考大全
 #   https://github.com/pseudoyu/dotfiles
 #   https://www.pseudoyu.com/zh/2022/07/10/my_config_and_beautify_solution_of_macos_terminal/
-
+#
+#######################
+# 快速导航
+#
+# 脚本比较长，其实结构很简单
+#
+# 1、先引用配置文件配置几个环境变量，非交互式登录至此就退出了，
+# 后面的设置都是给交互式登录，为了使用习惯的用户自定义设置。
+#
+# 2、以下内容都是为了使用习惯和方便的用户自定义设置
+#
+#   一、准备环境信息，方便后面使用
+#       - 设置仓库和镜像地址
+#       - 定义工具函数 curlgh()，方便后面使用
+#
+#   二、适用性方面的调整和环境设置，涉及颜色方案、字符编码、ssh key复用等功能增强
+#
+#   三、常用命令的惯用法用别名和函数封装起来，方便日常使用
+#
+#   四、双行彩色命令行提示符，显示当前路径、git分支、python环境名等
+#
 #######################
 # 此部分作为普通脚本的默认头部内容，便于调测运行。
 # 在本脚本中不适用，保留备查。
@@ -302,6 +313,7 @@ if [[ $_MYPROMPT_OS_TYPE = 'macos' ]]; then
     fi
 fi
 
+#######################
 # Debian 下的 distrobox 环境不继承宿主机的 LANG 变量，导致图标字体不能正确显示
 # 有些容器/服务器没有 en_US.UTF-8，但有 C.utf8
 #[[ -n $LANG ]] || export LANG=en_US.UTF-8
@@ -313,12 +325,14 @@ if [[ -z "$LANG" ]]; then
     fi
 fi
 
+#######################
 # 历史记录不记录空格开头的命令，过滤敏感信息
 HISTCONTROL=ignorespace
 HISTIGNORE='*password*:*passwd*:*token*:*secret*:*api*key*'
 HISTSIZE=1000
 HISTFILESIZE=1000
 
+#######################
 # 在终端模拟器中命令行的字符显示彩色
 # 显式设置终端启用256color，防止终端工具未设置或设置的太低。若终端工具能开启透明选项，则显示的效果更好
 export TERM=xterm-256color
@@ -408,20 +422,7 @@ if [[ $_MYPROMPT_CURRENT_SHELL != 'zsh' ]]; then
 fi
 
 #######################
-# 功能增强：Hermes Agent 等工具的命令自动完成，由安装程序脚本自行添加引用
-#   hermes 的速度较慢，暂时屏蔽掉
-#   如果已经安装了 bash-completion 包则 docker 不需要单独执行一次
-#if [[ $_MYPROMPT_CURRENT_SHELL != 'zsh' ]]; then
-#    if command -v hermes >/dev/null; then
-#        eval "$(hermes completion bash)"
-#    fi
-#    if command -v docker >/dev/null; then
-#        source <(docker completion bash)
-#    fi
-#fi
-
-#######################
-# 功能增强：命令行使用 ssh 多会话复用 ssh 密钥代理
+# 功能增强：命令行多会话复用 ssh 密钥代理
 # 设置变量指向ssh密钥代理的进程即可实现复用，参见章节 [多会话复用 ssh-agent 进程](ssh.md think)
 # 适用于 Linux bash / Windows git bash(mintty) / macOS
 if find "$HOME/.ssh" -maxdepth 1 -name 'id_*' -print -quit 2>/dev/null | grep -q .; then
@@ -594,6 +595,26 @@ if find "$HOME/.ssh" -maxdepth 1 -name 'id_*' -print -quit 2>/dev/null | grep -q
 fi
 
 #######################
+# 功能增强：Ghostty 终端手动设置 Shell 集成
+# Ghostty shell integration for Bash. This should be at the top of your bashrc!
+if [[ $_MYPROMPT_CURRENT_SHELL != 'zsh' && -n "${GHOSTTY_RESOURCES_DIR}" ]]; then
+    builtin source "${GHOSTTY_RESOURCES_DIR}/shell-integration/bash/ghostty.bash"
+fi
+
+#######################
+# 功能增强：Hermes Agent 等工具的命令自动完成，由安装程序脚本自行添加引用
+#   hermes 的速度较慢，暂时屏蔽掉
+#   如果已经安装了 bash-completion 包则 docker 不需要单独执行一次
+#if [[ $_MYPROMPT_CURRENT_SHELL != 'zsh' ]]; then
+#    if command -v hermes >/dev/null; then
+#        eval "$(hermes completion bash)"
+#    fi
+#    if command -v docker >/dev/null; then
+#        source <(docker completion bash)
+#    fi
+#fi
+
+#######################
 # 功能增强：ack 命令下载个 hhighlighter 插件
 if command -v ack >/dev/null 2>&1; then
 
@@ -662,6 +683,7 @@ envload() {
     source "$file"
     echo "✓ Loaded env: $(basename "$file")" >&2
 }
+
 # unset 环境变量文件，只处理开头是 export 的行
 envunload() {
     # 入参是文件名，则默认在 $HOME/.envs/ 下
