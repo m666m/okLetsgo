@@ -21419,9 +21419,11 @@ shell 集成带来的几个快捷操作：
 
     在命令行快速移动光标，option+click 直接把光标移动到你的点击位置
 
-    类似 kitty [不常见终端模拟器可能会遇到 terminfo 问题]，支持 `ghostty +ssh` 的形式在 ssh 连接时即设置 terminfo，支持颜色的正常显示、热键绑定等，可设置别名 `alias ssh='ghostty +ssh --'` https://ghostty.org/docs/features/ssh#shell-integration
+    类似 kitty [不常见终端模拟器可能会遇到 terminfo 问题]，支持 `ghostty +ssh` 的形式在 ssh 连接时即设置 terminfo，支持颜色的正常显示、热键绑定等，可设置别名 `alias ssh='ghostty +ssh --'` https://ghostty.org/docs/features/ssh#shell-integration 。而且会触发下面的远程服务器中 tmux 鼠标乱选缺陷。
 
 目前发现的缺陷：
+
+    在远程服务器的 tmux 窗口里，鼠标点击状态不切换为弹起，切换 pane 失效，点击一下右键可恢复。鼠标没点击，滑动即选择文本，在使用多个 pane 时很混乱。
 
     只是字符输出无法超过3200行
 
