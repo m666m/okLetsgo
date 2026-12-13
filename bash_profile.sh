@@ -786,47 +786,60 @@ alias lsa='ls -A'
 # 同时显示 lsattr 隐藏属性和 SELinux 属性， -d 只显示目录而不展开其中的文件
 las() {
     # 第 1 列：lsattr 的属性（不可变 i、追加 a、压缩 c 等），不支持 xattr 时填 ---------------- 占位。
+    #   如果是 macOS 没有 lsattr，显示其特有的File Flags
     # 第 2 列：SELinux context，未启用则整列隐藏。
-    # 第 3 列：常规 ls -ldh 信息（权限、链接、属主、大小、时间、名称），带颜色。
+    # 第 3 列：常规 ls -ldh 信息（权限、链接、属主、大小、时间、名称）
 
-    # ---- 是否展开目录（默认展开，-d 不展开）----
+    # zsh 下让数组从 0 开始，与 bash 行为一致
+    [ -n "$ZSH_VERSION" ] && setopt local_options ksh_arrays
+
+    # -d：不展开目录
     local noexpand=0
     [ "$1" = "-d" ] && { noexpand=1; shift; }
 
-    # ---- 颜色：stdout 是终端才启用 ----
-    local color=--color=always
-    [ -t 1 ] || color=--color=never
+    # 平台判定
+    local is_darwin=0
+    [ "$(uname)" = "Darwin" ] && is_darwin=1
 
-    # ---- 是否启用 SELinux ----
+    # SELinux 是否启用
     local has_selinux=0
     if command -v getenforce >/dev/null 2>&1 \
        && [ "$(getenforce 2>/dev/null)" != "Disabled" ]; then
         has_selinux=1
     fi
 
-    # ---- 目标集合 ----
-    local -a files
-    [ $# -eq 0 ] && files=(".") || files=("$@")
+    # ---- 目标列表：无参数等价于 "." ----
+    local -a files=()
+    if [ $# -eq 0 ]; then
+        set -- .
+    fi
 
-    # ---- 单一目录参数且未加 -d：展开内容（含隐藏文件）----
-    if [ $noexpand -eq 0 ] && [ ${#files[@]} -eq 1 ] && [ -d "${files[0]}" ]; then
-        local d="${files[0]}"
-        local -a expanded=()
-        local p; p=$(shopt -p dotglob nullglob)
-        shopt -s dotglob nullglob
-        for x in "$d"/*; do expanded+=("$x"); done
-        eval "$p"
-        [ ${#expanded[@]} -eq 0 ] && return 0
-        files=("${expanded[@]}")
+    if [ $noexpand -eq 0 ] && [ $# -eq 1 ] && [ -d "$1" ]; then
+        # 单一目录：用 find 展开（GNU/BSD 通用，自动含隐藏文件）
+        # -H 让符号链接参数按目录处理，和 [ -d ] 判断保持一致
+        local x
+        while IFS= read -r -d '' x; do
+            files+=("$x")
+        done < <(find -H "$1" -mindepth 1 -maxdepth 1 -print0)
+        [ ${#files[@]} -eq 0 ] && return 0
+    else
+        files=("$@")
     fi
 
     # ---- 采集数据 + 计算列宽 ----
-    local wa=16 wc=4
+    local wa=4 wcol=4
     local -a attrs=() ctxs=()
     local f a c
     for f in "${files[@]}"; do
-        a=$(lsattr -d -- "$f" 2>/dev/null | awk 'NR==1{print $1}')
-        [ -z "$a" ] && a="----------------"
+        if [ $is_darwin -eq 1 ]; then
+            # macOS：ls -lO 第 5 字段（BSD 文件标志）
+            a=$(ls -ldO -- "$f" 2>/dev/null | awk 'NR==1{print $5}')
+            { [ -z "$a" ] || [ "$a" = "-" ]; } && a="-"
+        else
+            # Linux：lsattr 的 ext 属性
+            a=$(lsattr -d -- "$f" 2>/dev/null | awk 'NR==1{print $1}')
+            [ -z "$a" ] && a="----------------"
+        fi
         attrs+=("$a")
         [ ${#a} -gt $wa ] && wa=${#a}
 
@@ -834,17 +847,17 @@ las() {
             c=$(stat -c '%C' -- "$f" 2>/dev/null)
             { [ -z "$c" ] || [ "$c" = "?" ]; } && c="-"
             ctxs+=("$c")
-            [ ${#c} -gt $wc ] && wc=${#c}
+            [ ${#c} -gt $wcol ] && wcol=${#c}
         fi
     done
 
     # ---- 打印 ----
     local i=0 line
     for f in "${files[@]}"; do
-        line=$(ls -ldh "$color" --time-style=long-iso -- "$f" 2>/dev/null)
+        line=$(ls -ldh -- "$f" 2>/dev/null)
         if [ $has_selinux -eq 1 ]; then
             printf '%-*s  %-*s  %s\n' \
-                "$wa" "${attrs[$i]}" "$wc" "${ctxs[$i]}" "$line"
+                "$wa" "${attrs[$i]}" "$wcol" "${ctxs[$i]}" "$line"
         else
             printf '%-*s  %s\n' "$wa" "${attrs[$i]}" "$line"
         fi
