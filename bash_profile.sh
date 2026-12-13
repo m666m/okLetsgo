@@ -6,16 +6,23 @@
 # 1、为了方便，所有设置统一在本文件，如 alias 和路径设置等本该放到 .bashrc 文件。
 #   本文件不用于 zsh 设置，但可以在 .zshrc 设置中被 `source` 引用，以保持命令行使用习惯。
 #
-# 2、可直接部署到远程服务器
-#   ssh user@server "tee .bash_profile" < bash_profile.sh
-#   如果遇到  $'\r': command not found，先去除 dos 格式控制符号：
-#       ssh user@server "sed -i 's/\r$//' .bash_profile"
-#
-# 3、使用前需要手工调整的地方：
+# 2、使用前需要手工调整的地方：
 #
 #       环境变量 PDMREPO ，要根据你的内网镜像仓库服务器手动设置地址
 #
 #       如果在网络不卡的环境，应该屏蔽掉函数 poor_connection 的执行
+#
+# 3、可直接部署到远程服务器
+#   ssh user@server "tee .bash_profile" < bash_profile.sh
+#   如果遇到  $'\r': command not found，先去除 dos 格式控制符号：
+#       ssh user@server "sed -i 's/\r$//' .bash_profile"
+#
+# 4、 语法检查
+#   bash -n ~/.bash_profile
+#   shellcheck -s bash ~/.bash_profile
+#   zsh -n ~/.bash_profile 2>/dev/null || true
+#
+#  调试注意：当前已经有 alias 再定义同名函数时，会报错 syntax error，先 unalias 再定义函数即可。
 #
 # 别人的配置文件参考大全
 #   https://github.com/pseudoyu/dotfiles
@@ -57,11 +64,21 @@
 # trap "trap - SIGTERM && kill -- -$$" SIGINT SIGTERM EXIT
 
 #######################
-# 兼容性设置：.bash_profile 明确加载 `source .bashrc`
-#    很多软件的安装脚本设置变量会写入 .bashrc
-#    zsh 可以 `source .bash_profile`` 就没道理不 `source .bashrc`
-# 以此避免有的发行版不加载，因为其原定义是 ~/.bashrc: executed by bash(1) for non-login shells.
+# 防互相调用重复 source 不幂等
+[[ -n ${_MYPROMPT_ALREADY_LOADED:-} ]] && return
+_MYPROMPT_ALREADY_LOADED=1
+
+#######################
+# 兼容性设置：.bash_profile 强制加载 `source .bashrc`，
+# 因为很多软件的安装脚本设置变量会写入 .bashrc。
+# zsh 也可以加载：zsh 可以 `source .bash_profile`` 就没道理不 `source .bashrc`
+# 防止的是有的Linux发行版不加载 .bashrc：
+#   其原定义是 ~/.bashrc: executed by bash(1) for non-login shells.
 #   see /usr/share/doc/bash/examples/startup-files (in the package bash-doc) for examples
+#   即只有中交互式非登录 shell 加载 ~/.bashrc，比如在已有会话里敲 bash
+# 而非交互式登录场景需要 path 等变量设置，比如 su - user -c 'cargo build'、ansible / CI 里以 login shell 跑命令
+# 另外区别于非交互式非登录，二者谁都不加载，如 bash x.sh、ssh host cmd
+
 if [[ -f ~/.bashrc ]]; then
     . ~/.bashrc
 fi
@@ -74,9 +91,9 @@ fi
 #     see /usr/share/doc/bash/examples/startup-files for examples.
 #     the files are located in the bash-doc package.
 # 为保持兼容性，这里不直接执行 .profile 文件，而是单独补充，只把这几个标准目录设置到变量 $PATH
-for ulb_path in "$HOME/.local/bin" "$HOME/bin"; do
+for ulb_path in "$HOME/bin" "$HOME/.local/bin"; do
     if [[ -d "$ulb_path" ]] && [[ ":$PATH:" != *":$ulb_path:"* ]]; then
-        PATH="$PATH:$ulb_path"
+        PATH="$ulb_path:$PATH"
     fi
 done
 export PATH
@@ -89,7 +106,7 @@ unset ulb_path
 #   本脚本是被 source 使用的 `source .bash_profile`，直接执行是错误用法，而 `source` 可以用 return 命令。
 #   如果把 return 改成 exit 会导致致命问题：GNOME/KDE 桌面环境下用户登录过程秒退到登录界面且无任何提示。
 # export QT_QPA_PLATFORM=offscreen
-[[ $- != *i* ]] && return
+[[ $- != *i* ]] && return 0
 
 #####################################################################
 # 以下内容都是为了使用习惯和方便的用户自定义设置
@@ -117,7 +134,7 @@ os_name=$(uname -s)
 case "$os_name" in
     Linux*)
         # linux 细分几个类型
-        if command -v vcgencmd >/dev/null 2>&1; then
+        if grep -q 'Raspberry Pi' /proc/cpuinfo; then
             _MYPROMPT_OS_TYPE="raspi"
         elif uname -r | grep -i Microsoft >/dev/null 2>&1; then
             _MYPROMPT_OS_TYPE="wsl"
@@ -146,8 +163,7 @@ unset os_name
 # 设置仓库和镜像地址，方便后面使用
 
 # 为方便做多个内网环境使用，只能加这么个屏幕打印，暂没有更好的解决办法
-_NAS_SVR_='192.168.0.111'
-export PDMREPO="$_NAS_SVR_:5000"
+export PDMREPO="${PDMREPO:-192.168.0.111:5000}"
 echo "内网私有容器镜像仓库地址设置为 PDMREPO=${PDMREPO}" >&2
 
 # 常用软件仓库的国内镜像
@@ -195,6 +211,8 @@ poor_connection() {
 }
 # 如果在网络不卡的环境，应该屏蔽掉函数 poor_connection 的执行
 poor_connection
+
+unset -f poor_connection
 
 #######################
 # 定义工具函数，方便后面使用
@@ -273,41 +291,45 @@ curlgh() {
 # 树莓派下的环境设置
 if [[ $_MYPROMPT_OS_TYPE = 'raspi' ]]; then
     # 树莓派在纯终端下也会休眠显示器，本机登录后必须设置禁用屏幕休眠
-    setterm --powerdown 0
+    [[ $XDG_SESSION_TYPE == tty ]] && setterm --powerdown 0
 fi
 
 #######################
 # macOS 下的环境设置
+
+# 设置 Homebrew 相关
 if [[ $_MYPROMPT_OS_TYPE = 'macos' ]]; then
     # Homebrew 下情况特殊，其安装的软件目录是区别于系统自带的bash目录，以保持隔离。
-    # 先设置 Homebrew 的环境变量，并且应该根据对应架构切换，在使用 x86 容器镜像或 Windows 游戏时常用
-    if [ "$(arch)" = "arm64" ]; then
-        if [ -f "/opt/homebrew/bin/brew" ]; then
-            eval "$(/opt/homebrew/bin/brew shellenv)"
-        fi
-    else
-        if [ -f "/usr/local/bin/brew" ]; then
-            eval "$(/usr/local/bin/brew shellenv)"
-        fi
-    fi
-
     #   macOS 自带的 /usr/bin 下的各命令是 BSD 版本，
     #   Homebrew 安装的跟 Linux 一致是 GNU 版本 `brew install coreutils`，
     #   安装后工具链的命令都加 g，如 GNU ls 是 gls，dircolors 是 gdircolors 以避免与系统 BSD 命令冲突。
     #   另外需要注意 BSD/GNU 版本下有些命令的参数是不一样的，注意区别。
 
-    if [[ $_MYPROMPT_CURRENT_SHELL = 'bash' ]]; then
-        if [ "${BASH_VERSION%%.*}" -lt 5 ]; then
-            echo 'macOS 预装的 bash 版本老旧，建议 `brew install bash` 使用 /opt/homebrew/bin/bash'
-        else
-            # Homebrew 安装的 bash 的有些功能需要主动引用
+    # 先设置 Homebrew 的环境变量 $HOMEBREW_PREFIX，根据对应架构切换，在使用 x86 容器镜像或 Windows 游戏时常用
+    if [[ "$(arch)" == "arm64" ]]; then
+        brew_bin=/opt/homebrew/bin/brew
+    else
+        brew_bin=/usr/local/bin/brew
+    fi
+    if [[ -x $brew_bin ]]; then
+        eval "$($brew_bin shellenv)"
 
-            # 1、bash-completion
-            # `brew install bash bash-completion@2` 是配套新版 bash 的自动完成
-            # 软件包自带的自动完成脚本在 $HOMEBREW_PREFIX/opt/homebrew/share/bash-completion/completions
-            # 各软件自行安装的自动完成脚本一般放在 $HOMEBREW_PREFIX/etc/bash_completion.d
-            if [[ -r "$HOMEBREW_PREFIX/etc/profile.d/bash_completion.sh" ]]; then
-                source $HOMEBREW_PREFIX/etc/profile.d/bash_completion.sh
+        # 后续 homebrew 设置全放这里，$HOMEBREW_PREFIX 可用了
+
+        # bash 自动完成
+        if [[ $_MYPROMPT_CURRENT_SHELL = 'bash' ]]; then
+            if [ "${BASH_VERSION%%.*}" -lt 5 ]; then
+                echo 'macOS 预装的 bash 版本老旧，建议 `brew install bash` 使用 /opt/homebrew/bin/bash'
+            else
+                # Homebrew 安装的 bash 的有些功能需要主动引用
+
+                # 1、bash-completion
+                # `brew install bash bash-completion@2` 是配套新版 bash 的自动完成
+                # 软件包自带的自动完成脚本在 $HOMEBREW_PREFIX/opt/homebrew/share/bash-completion/completions
+                # 各软件自行安装的自动完成脚本一般放在 $HOMEBREW_PREFIX/etc/bash_completion.d
+                if [[ -r "$HOMEBREW_PREFIX/etc/profile.d/bash_completion.sh" ]]; then
+                    source $HOMEBREW_PREFIX/etc/profile.d/bash_completion.sh
+                fi
             fi
         fi
     fi
@@ -328,13 +350,24 @@ fi
 #######################
 # 历史记录不记录空格开头的命令，过滤敏感信息
 HISTCONTROL=ignorespace
-HISTIGNORE='*password*:*passwd*:*token*:*secret*:*api*key*'
+HISTIGNORE='*password*:*passwd*:*token*:*secret*:*api*:*key*'
 HISTSIZE=1000
 HISTFILESIZE=1000
 
 #######################
 # 在终端模拟器中命令行的字符显示彩色
-# 显式设置终端启用256color，防止终端工具未设置或设置的太低。若终端工具能开启透明选项，则显示的效果更好
+# 显式设置终端启用256color，防止终端工具未设置或设置的太低。若终端工具能开启透明选项，则显示的效果更好。
+# 强制使用兼容性最好的 xterm-256color，这样 tmux/vi 状态栏插件等都可以高彩色显示，ssh 连接的兼容性也最好。
+#   1、不能迁就 tmux 如下设置，这样会强迫你再设置 vi 的颜色变量，各种依赖版本，各种复杂度增加：
+#     if [[ -z "$TMUX" ]]; then
+#         export TERM="xterm-256color"
+#     fi
+#   2、如果你使用了冷门的终端软件，见 [不常见终端模拟器可能会遇到 terminfo 问题](gnu_tools.md okletsgo)
+#   下面这样设置解决不了 ssh 到远程服务器后 tmux或vi 状态栏插件正常显示高彩色，因为他们也不认识你的冷门终端软件
+#   case "${TERM:-}" in
+#       ''|dumb|emacs) export TERM=xterm-256color ;;
+#       *) : ;;
+#   esac
 export TERM=xterm-256color
 export COLORTERM=truecolor
 
@@ -360,9 +393,15 @@ fi
 #######################
 # 想用 vi 命令也有坑要填
 
-# 命令行开启 vi 模式，按esc后用vi中的上下移动键选择历史命令
-# zsh 命令行用 `bindkey -v` 来设置 vi 操作模式
-[[ $_MYPROMPT_CURRENT_SHELL != 'zsh' ]] && set -o vi
+# 命令行开启 vi 模式，按 esc 后用 vi 中的上下移动键选择历史命令
+# zsh 用 bindkey -v；bash 用 set -o vi
+# 注意：开启 vi 模式会影响显式使用全局 read -e 的场景，但 read -r / read -rs 不受影响
+if [[ "$_MYPROMPT_CURRENT_SHELL" != 'zsh' ]]; then
+    set -o vi
+    # 规避 vi 模式下按 v 无修改退出后自动执行当前命令行已键入命令的坑
+    # bash 之坑：居然有个功能叫 edit-and-execute-command，太容易误执行想取消的命令了
+    bind -m vi-command '"v": abort' 2>/dev/null
+fi
 
 # 删除 vi 然后安装 vim，居然没有 `vi` 了
 command -v vi >/dev/null 2>&1 || {
@@ -373,10 +412,8 @@ command -v vi >/dev/null 2>&1 || {
     fi
 }
 
-if command -v vi >/dev/null 2>&1; then
-    # 有些命令使用变量 EDITOR 指定的编辑器，一般是 nano，强制指定为 vi
-    export EDITOR=/usr/bin/vi
-fi
+# 有些命令使用变量 EDITOR 指定的编辑器，一般是 nano，强制指定为 vi
+export EDITOR="$(command -v vim || command -v vi || echo vi)"
 
 #######################
 # 填坑 gpg: problem with the agent: Inappropriate ioctl for device，
@@ -390,17 +427,36 @@ fi
 #######################
 # 功能增强：ssh 命令后面按tab键自动补全 hostname，zsh 有扩展插件不需要
 _comp_ssh_hosts() {
-    local cur config_hosts known_hosts hosts
+    # 输出主机名，一行一个
+    local cur config_hosts="" known_hosts="" hosts
 
     cur="${COMP_WORDS[COMP_CWORD]}"
 
-    [[ -f ~/.ssh/config ]] && config_hosts=$(awk '/^Host / && $2 !~ /\*/ {print $2}' ~/.ssh/config 2>/dev/null)
+    [[ -f ~/.ssh/config ]] && config_hosts=$(awk '
+        tolower($1) == "host" {
+            for (i = 2; i <= NF; i++)
+                if ($i !~ /\*/ && !seen[$i]++)
+                    print $i
+        }
+    ' ~/.ssh/config 2>/dev/null)
 
-    [[ -f ~/.ssh/known_hosts ]] && known_hosts=$(grep -v '^|' ~/.ssh/known_hosts 2>/dev/null | awk '{print $1}' | tr ',' '\n' | sed -E 's/^\[(.*)\](:[0-9]+)?$/\1/; s/:[0-9]+$//' | sort -u)
+    [[ -f ~/.ssh/known_hosts ]] && known_hosts=$(awk '
+        !/^\|/ && $1 !~ /^@/ {
+            n = split($1, a, ",")
+            for (i = 1; i <= n; i++) {
+                h = a[i]
+                sub(/^\[/, "", h)
+                sub(/\](:[0-9]+)?$/, "", h)
+                if (h != "" && h !~ /[?*]/)
+                    print h
+            }
+        }
+    ' ~/.ssh/known_hosts 2>/dev/null)
 
-    hosts=$(echo "$config_hosts $known_hosts" | tr ' ' '\n' | sort -u)
+    hosts=$(printf '%s\n%s\n' "$config_hosts" "$known_hosts" | tr -s '[:space:]' '\n' | sed '/^$/d' | sort -u)
 
-    COMPREPLY=($(compgen -W "$hosts" -- "$cur"))
+    # COMPREPLY=($(compgen -W "$hosts" -- "$cur"))
+    mapfile -t COMPREPLY < <(compgen -W "$hosts" -- "$cur")
 }
 
 if [[ $_MYPROMPT_CURRENT_SHELL != 'zsh' ]]; then
@@ -425,7 +481,7 @@ fi
 # 功能增强：命令行多会话复用 ssh 密钥代理
 # 设置变量指向ssh密钥代理的进程即可实现复用，参见章节 [多会话复用 ssh-agent 进程](ssh.md think)
 # 适用于 Linux bash / Windows git bash(mintty) / macOS
-if find "$HOME/.ssh" -maxdepth 1 -name 'id_*' -print -quit 2>/dev/null | grep -q .; then
+if ls "$HOME"/.ssh/id_* >/dev/null 2>&1; then
 
     # macOS 的图形界面下把 ssh 密钥加入钥匙圈，并接管 ssh-agent 复用，只需要执行一次
     #   1、ssh-add --apple-use-keychain ~/.ssh/id_rsa
@@ -450,6 +506,7 @@ if find "$HOME/.ssh" -maxdepth 1 -name 'id_*' -print -quit 2>/dev/null | grep -q
     elif [[ "$XDG_CURRENT_DESKTOP" == *"GNOME"* ]] && command -v gnome-shell >/dev/null; then
         # 以下操作仅限于 gnome49 之前的版本，之后 GNOME 使用 gcr-ssh-agent.service 接管 ssh-agent 了，不再有需要手工启动 gnome-keyring-daemon 的情况
         gsversion=$(gnome-shell --version | awk '{print $3}' | awk -F. '{print $1}')
+        [[ $gsversion =~ ^[0-9]+$ ]] || gsversion=0
 
         if [ "$gsversion" -lt 49 ]; then
 
@@ -463,7 +520,7 @@ if find "$HOME/.ssh" -maxdepth 1 -name 'id_*' -print -quit 2>/dev/null | grep -q
             # 实现复用需要设置变量指向ssh密钥代理的进程
             # gnome-keyring 为何不自动设置这两个变量，既然接管了，又不声明，很有个性。。。
             # 目前必须手动设置
-            export SSH_AUTH_SOCK="$(ls /run/user/$(id -u "$USER")/keyring*/ssh | head -1)"
+            export SSH_AUTH_SOCK="$(ls /run/user/$(id -u)/keyring*/ssh | head -1)"
             export SSH_AGENT_PID="$(pgrep gnome-keyring)"
 
             # 然后就可以加载密钥了，缓存到 ssh-agent 进程，后续用到时就会自动使用
@@ -485,7 +542,8 @@ if find "$HOME/.ssh" -maxdepth 1 -name 'id_*' -print -quit 2>/dev/null | grep -q
         # 需要两个变量，但服务 ssh-agent.service 只设置了 SSH_AUTH_SOCK
         # export SSH_AUTH_SOCK="$(ls $XDG_RUNTIME_DIR/ssh-agent.socket |head -1)"
         # export SSH_AGENT_PID="$(ps -ef | grep '[s]sh-agent -D -a' | awk '{print $2}')"
-        # 所以，目前必须手动设置该变量，获取服务进程的 PID
+        # 所以，目前必须手动设置 SSH_AGENT_PID，获取服务进程的 PID
+        # SSH_AGENT_PID 在多数现代 SSH 客户端场景下已非必需，但如果确实需要，直接取 ExecMainPID 即可。
         agent_pid=$(systemctl --user show ssh-agent.service --property=ExecMainPID | awk -F= '{print $2}')
         # 通过进程树找到 ssh-agent 的实际 PID（需安装 pstree）
         SSH_AGENT_PID=$(pstree -p $agent_pid | grep -oP 'ssh-agent\(\K\d+')
@@ -629,7 +687,7 @@ if command -v ack >/dev/null 2>&1; then
         echo "ackg 看日志比grep好用，见章节 [ackg 给终端输出的自定义关键字加颜色](gnu_tools.md okletsgo)" >&2
 
         printf "建议如下操作
-        tmpfile=\$(mktemp)
+        tmpfile=\$(mktemp) || { echo '创建临时文件失败' >&2; return 1; }
         curlgh https://github.com/paoloantinori/hhighlighter/raw/master/h.sh > \$tmpfile || rm -f \$tmpfile
 
         sed -i 's/^h()/ackg()/' \$tmpfile
@@ -724,8 +782,75 @@ alias ls='ls --color=auto'
 alias l='ls -CFA'
 alias ll='ls -lh'
 alias la='ls -lAh'
-alias las='ls -lAhZ'
 alias lsa='ls -A'
+# 同时显示 lsattr 隐藏属性和 SELinux 属性， -d 只显示目录而不展开其中的文件
+las() {
+    # 第 1 列：lsattr 的属性（不可变 i、追加 a、压缩 c 等），不支持 xattr 时填 ---------------- 占位。
+    # 第 2 列：SELinux context，未启用则整列隐藏。
+    # 第 3 列：常规 ls -ldh 信息（权限、链接、属主、大小、时间、名称），带颜色。
+
+    # ---- 是否展开目录（默认展开，-d 不展开）----
+    local noexpand=0
+    [ "$1" = "-d" ] && { noexpand=1; shift; }
+
+    # ---- 颜色：stdout 是终端才启用 ----
+    local color=--color=always
+    [ -t 1 ] || color=--color=never
+
+    # ---- 是否启用 SELinux ----
+    local has_selinux=0
+    if command -v getenforce >/dev/null 2>&1 \
+       && [ "$(getenforce 2>/dev/null)" != "Disabled" ]; then
+        has_selinux=1
+    fi
+
+    # ---- 目标集合 ----
+    local -a files
+    [ $# -eq 0 ] && files=(".") || files=("$@")
+
+    # ---- 单一目录参数且未加 -d：展开内容（含隐藏文件）----
+    if [ $noexpand -eq 0 ] && [ ${#files[@]} -eq 1 ] && [ -d "${files[0]}" ]; then
+        local d="${files[0]}"
+        local -a expanded=()
+        local p; p=$(shopt -p dotglob nullglob)
+        shopt -s dotglob nullglob
+        for x in "$d"/*; do expanded+=("$x"); done
+        eval "$p"
+        [ ${#expanded[@]} -eq 0 ] && return 0
+        files=("${expanded[@]}")
+    fi
+
+    # ---- 采集数据 + 计算列宽 ----
+    local wa=16 wc=4
+    local -a attrs=() ctxs=()
+    local f a c
+    for f in "${files[@]}"; do
+        a=$(lsattr -d -- "$f" 2>/dev/null | awk 'NR==1{print $1}')
+        [ -z "$a" ] && a="----------------"
+        attrs+=("$a")
+        [ ${#a} -gt $wa ] && wa=${#a}
+
+        if [ $has_selinux -eq 1 ]; then
+            c=$(stat -c '%C' -- "$f" 2>/dev/null)
+            { [ -z "$c" ] || [ "$c" = "?" ]; } && c="-"
+            ctxs+=("$c")
+            [ ${#c} -gt $wc ] && wc=${#c}
+        fi
+    done
+
+    # ---- 打印 ----
+    local i=0 line
+    for f in "${files[@]}"; do
+        line=$(ls -ldh "$color" --time-style=long-iso -- "$f" 2>/dev/null)
+        if [ $has_selinux -eq 1 ]; then
+            printf '%-*s  %-*s  %s\n' \
+                "$wa" "${attrs[$i]}" "$wc" "${ctxs[$i]}" "$line"
+        else
+            printf '%-*s  %s\n' "$wa" "${attrs[$i]}" "$line"
+        fi
+        i=$((i+1))
+    done
+}
 
 #alias dir='dir --color=auto'
 #alias vdir='vdir --color=auto'
@@ -741,6 +866,7 @@ difft() {
 
     diff <(tree -Ci --noreport "$dir1") <(tree -Ci --noreport "$dir2")
 }
+# grep 不带 -r 时这些 --exclude-dir 选项不起作用，所以不会干扰日常单文件搜索。
 alias grep='grep --color=auto --exclude-dir=.bzr --exclude-dir=CVS --exclude-dir=.git --exclude-dir=.hg --exclude-dir=.svn --exclude-dir=__pycache__'
 #alias egrep='egrep --color=auto'
 #alias fgrep='fgrep --color=auto'
@@ -755,7 +881,7 @@ alias greps='grep -d skip -in'
 # 在管道或配置文件查找指定关键字，列出文件名和所在行，追加显示后续的 5 行内容
 alias grepa='grep -d skip -in -A5'
 # 在当前目录和子目录下的文件中查找指定关键字，列出文件名和所在行，跳过.git等目录，如 `finds strinfile`
-alias finds='find . \( -name ".git" -o -name "__pycache__" \) -prune -o -print0 |xargs -0 grep --color=auto -d skip -in'
+alias finds='find . \( -name ".git" -o -name "__pycache__" \) -prune -o -print0 |xargs -0 grep --color=auto -d skip -Iin 2>/dev/null'
 
 alias trees='echo "[目录树，最多2级，显示目录和可执行文件的标识，跳过.git等目录]" >&2; tree -a -CF -I ".git|__pycache__" -L 2'
 alias trees3='echo "[目录树，最多3级，显示目录和可执行文件的标识，跳过.git等目录]" >&2; tree -a -CF -I ".git|__pycache__" -L 3'
@@ -783,36 +909,70 @@ mvf() {
 
 # 设置目录及其子目录和文件权限的常用操作
 chperm() {
-    if [ $# -lt 1 ]; then
-        echo "指定 umask 值，设置目录及目录内文件的权限" >&2
-        echo "用法: chperm <目录路径> [umask值，默认为 002，即权限设为目录 775 文件 664]" >&2
+    if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
+        printf '%s\n' \
+            "用法: chperm <目录路径> [umask值，默认002]" \
+            "示例: chperm ./project 022" >&2
         return 1
     fi
 
     local target_dir="$1"
     local umask_value="${2:-002}"
 
-    # 用 8# 明确告诉 Shell 这是八进制数字
-    local dir_perm=$(printf "%o" $(( 8#777 - 8#${umask_value} )))
-    local file_perm=$(printf "%o" $(( 8#666 - 8#${umask_value} )))
-
-    # # # # # # # # # # # # # # # # #
-    if [ $? -ne 0 ]; then
-        echo "chperm：设置权限位错误"
+    if [ -z "$target_dir" ]; then
+        printf '%s\n' "chperm: 目录路径不能为空" >&2
         return 1
     fi
-    # # # # # # # # # # # # # # # # #
-
-    echo "应用 umask $umask_value: 目录=$dir_perm, 文件=$file_perm" >&2
-
-    # find . -type d -exec chmod 775 {} + -o -type f -exec chmod 664 {} +
-    find "$target_dir" -type d -exec chmod "$dir_perm" {} + \
-                    -o -type f -exec chmod "$file_perm" {} +
-
-    if [ $? -ne 0 ]; then
-        printf "\n    设置权限失败，请尝试提权执行: find $target_dir -type d -exec chmod $dir_perm {} + -o -type f -exec chmod $file_perm {} +\n" >&2
+    if [ ! -e "$target_dir" ]; then
+        printf '%s\n' "chperm: 路径不存在: $target_dir" >&2
         return 1
     fi
+
+    case "$umask_value" in
+        '' | *[!0-7]*)
+            printf '%s\n' "chperm: umask 必须是八进制数字 0-7，例如 002、022、027、077" >&2
+            return 1
+            ;;
+    esac
+
+    if [ "${#umask_value}" -gt 4 ]; then
+        printf '%s\n' "chperm: umask 不能超过 4 位八进制数字（最大 0777）" >&2
+        return 1
+    fi
+
+    local umask_num=$(( 8#$umask_value ))
+    if [ "$umask_num" -gt 511 ]; then   # 511 = 八进制 777
+        printf '%s\n' "chperm: umask 不能大于 0777" >&2
+        return 1
+    fi
+
+    local dir_perm file_perm
+    dir_perm=$(printf '%03o' "$(( 8#777 & ~umask_num & 8#777 ))") || return 1
+    file_perm=$(printf '%03o' "$(( 8#666 & ~umask_num & 8#777 ))") || return 1
+
+    printf '%s\n' "应用 umask $umask_value: 目录=$dir_perm, 文件=$file_perm" >&2
+
+    # 先处理目录，使用 -depth：先子目录后父目录
+    find "$target_dir" -depth -type d -exec chmod "$dir_perm" {} +
+    local dir_rc=$?
+    if [ "$dir_rc" -ne 0 ]; then
+        printf '%s\n' \
+            "chperm: 设置目录权限失败（find 返回 $dir_rc）" \
+            "可尝试: find \"$target_dir\" -depth -type d -exec chmod $dir_perm {} +" >&2
+        return 1
+    fi
+
+    # 再处理普通文件
+    find "$target_dir" -type f -exec chmod "$file_perm" {} +
+    local file_rc=$?
+    if [ "$file_rc" -ne 0 ]; then
+        printf '%s\n' \
+            "chperm: 设置文件权限失败（find 返回 $file_rc）" \
+            "可尝试: find \"$target_dir\" -type f -exec chmod $file_perm {} +" >&2
+        return 1
+    fi
+
+    return 0
 }
 
 # cp -a：此选项通常在复制目录时使用，它保留链接、文件属性，并复制目录下的所有内容。其作用等于dpR参数组合。
@@ -828,10 +988,48 @@ cpbak() {
     fi
 }
 
-# wsl 或 git bash 下快捷进入从Windows复制过来的绝对路径，注意要在路径前后添加双引号，如：cdw "C:\Windows\Path"
+# wsl 或 git bash 下快捷进入从Windows复制过来的绝对路径，注意要在路径前后添加双引号，如：cdw "C:\Windows\Your Path"
+# 支持 Windows 路径（C:\Windows\Your Path）、
+#   UNC 路径（\\server\share）、
+#   POSIX 风格的路径（WSL 的 /mnt/c 挂载点、Git Bash 的 /c 驱动器映射 还是普通的 Linux 绝对路径）
 cdw() {
-    echo "[进入 Windows 路径，路径前后要加双引号，如：cdw \"C:\\Windows\\Path\"]"
-    cd "/$(echo ${1//\\/\/} | cut -d: -f1 | tr -t [A-Z] [a-z])$(echo ${1//\\/\/} | cut -d: -f2)"
+    local input="$1"
+    local target_path
+
+    # 1. 已是 POSIX 路径，直接放行
+    if [[ "$input" == /* ]]; then
+        target_path="$input"
+
+    # 2. 优先尝试环境自带的专业工具
+    elif command -v wslpath &>/dev/null; then
+        target_path=$(wslpath -u "$input" 2>/dev/null)
+    elif command -v cygpath &>/dev/null; then
+        target_path=$(cygpath -u "$input" 2>/dev/null)
+
+    # 3. Git Bash 回退：手动转换，确保 cd 能识别
+    # Git Bash 的 cd 可以直接接受 C:/Users/Name 这种格式，无需强制转换成 /c/Users/Name
+    # 只需要再处理其它情况
+    else
+        local converted="${input//\\//}"
+
+        # 处理 UNC 路径 (\\server\share -> //server/share)
+        if [[ "$converted" == //* ]]; then
+            target_path="$converted"
+        # 处理盘符路径 (C:\... -> C:/...)，Git Bash 的 cd 可直接识别
+        elif [[ "$converted" =~ ^[A-Za-z]:/ ]]; then
+            target_path="$converted"
+        else
+            # 其他无法识别的情况，原样传入让 cd 报错，避免静默失败
+            target_path="$input"
+        fi
+    fi
+
+    # 4. 执行切换
+    if [[ -z "$target_path" ]]; then
+        echo "cdw: 路径转换失败 -> '$input'" >&2
+        return 1
+    fi
+    cd "$target_path" || return
 }
 
 # 切换桌面模式和命令行模式 --- 使用 systemd 控制引导的系统都可以这么做
@@ -840,51 +1038,95 @@ swc() {
         return
     fi
 
-    local REPLY
+    # local confirm
 
     if [[ "$XDG_SESSION_TYPE" = 'tty' ]]; then
         printf 'Switch to graphical mode? (y/N): '
-        read -r REPLY
+        read -r -n 1 confirm
+        printf '\n'
 
-        if [[ -z "$REPLY" ]]; then
-            return
-        fi
-
-        if [[ $REPLY =~ ^[Yy] ]]; then
-            printf '\033[0;33mWARN\033[0m: Starting Desktop, launching login screen...\n'
-            sudo systemctl isolate graphical.target
-        fi
+        case "$confirm" in
+            [Yy]) printf '\033[0;33mWARN\033[0m: Starting Desktop...\n'
+                sudo systemctl isolate graphical.target || echo "Failed to switch." >&2
+                ;;
+            *)  echo "Cancelled."
+                return
+                ;;
+        esac
     else
         printf "Switch to text mode? (y/N): "
-        read -r REPLY
+        read -r -n 1 confirm
+        printf '\n'
 
-        if [[ -z "$REPLY" ]]; then
-            return
-        fi
-
-        if [[ $REPLY =~ ^[Yy] ]]; then
-            printf '\033[0;33mWARN\033[0m: Shut down desktop and return to tty...'
-            sleep 1
-            sudo systemctl isolate multi-user.target
-        fi
+        case "$confirm" in
+            [Yy]) printf '\033[0;33mWARN\033[0m: Shut down desktop and return to tty...\n'
+                sleep 1
+                sudo systemctl isolate multi-user.target || echo "Failed to switch." >&2
+                ;;
+            *)  echo "Cancelled."
+                return
+                ;;
+        esac
     fi
 }
+
+# man
+alias mans='echo "[在man手册页的描述中搜索关键字]" >&2; man -k'
 
 # bat 显示文件支持语法高亮
 if command -v bat >/dev/null 2>&1; then
     # bat 作为 man 的彩色分页器
-    export MANPAGER="sh -c 'awk '\''{ gsub(/\x1B\[[0-9;]*m/, \"\", \$0); gsub(/.\x08/, \"\", \$0); print }'\'' | bat -p -lman'"
-    # 给命令的 --help 增加语法高亮
+    export MANPAGER="sh -c 'awk '\''{ gsub(/\x1B\[[0-9;]*m/, \"\", \$0); gsub(/.\x08/, \"\", \$0); print }'\'' | bat -plman'"
+    # 给命令的 --help 输出增加语法高亮如： cp --help | bath
     alias bath='bat -plhelp'
 fi
 
-# man
-alias mans='echo "[在man手册页的描述中搜索关键字]" >&2; man -k'
+# Debian 11 之前叫 batcat
+if command -v batcat >/dev/null 2>&1; then
+    # bat 作为 man 的彩色分页器
+    export MANPAGER="sh -c 'awk '\''{ gsub(/\x1B\[[0-9;]*m/, \"\", \$0); gsub(/.\x08/, \"\", \$0); print }'\'' | batcat -plman'"
+    # 给命令的 --help 输出增加语法高亮如： cp --help | bath
+    alias bath='batcat -plhelp'
+fi
 
 # chrony
 alias chronys='echo "[虚拟机跟宿主机对时]" >&2; sudo chronyc makestep'
 
 alias viw='echo "[vi 后悔药：等保存了才发现是只读，运行以下命令]" >&2; echo ":w !sudo tee %"'
+
+aria2s() {
+    if [ $# -lt 1 ] || [ $# -gt 2 ]; then
+        echo 'aria2c 多点续传下载： aria2s [url] <可选local_name>' >&2
+        return 1
+    fi
+
+    # 有第二个参数时传给 aria2c 的 -o，指定本地文件名/路径
+    local -a out_opts=()
+    [ $# -eq 2 ] && out_opts=(-o "$2")
+
+    # -x 每服务器几连接
+    # -s 分几片
+    # -k 最小分片1M
+    # -c 应对大文件或网络不稳，开启断点续传
+    # --max-tries 最多尝试多少次，挂机下载设置为0无限重试。
+    # --retry-wait 两次重试尝试之间间隔的秒数
+    # --timeout 如果某条连接x秒内没有收到任何新数据，断掉重连
+    # --connect-timeout 建立连接阶段源站握手超过x秒没成功则重连
+    # --summary-interval=0 减少进度输出
+    # --file-allocation=falloc 预分配文件（macOS 上建议省略）
+    aria2c \
+        -x 4 \
+        -s 4 \
+        -k 1M \
+        -c \
+        --max-tries=0 \
+        --retry-wait=3 \
+        --timeout=120 \
+        --connect-timeout=20 \
+        --summary-interval=0 \
+        "${out_opts[@]}" \
+        "$1"
+}
 
 alias myip='echo "[浏览器打开 https://test.ustc.edu.cn/ 可看到自己的ip和测速]" >&2; curl -s ipv4.icanhazip.com 2>/dev/null;curl -s ipv6.icanhazip.com 2>/dev/null'
 
@@ -896,7 +1138,7 @@ weather() { curl -s --connect-timeout 3 -m 5 "http://wttr.in/${1}"; }
 # ssh
 alias sshs='echo "[跳过其它各种协商使用密码连接主机]" >&2; ssh -o "PreferredAuthentications=keyboard-interactive,password"'
 alias sshme='echo "[断开ssh连接复用]" >&2; ssh -O exit'
-alias sshmn='echo "[不使用ssh连接复用]" >&2; ssh -o "ControlPath=no"'
+alias sshmn='echo "[不使用ssh连接复用]" >&2; ssh -o ControlPath=none -o ControlMaster=no"'
 alias sshk='echo "[使用kitty连接无terminfo的sshd服务器]" >&2; kitty +kitten ssh'
 alias sshg='echo "[使用ghostty连接无terminfo的sshd服务器]" >&2; ghostty +ssh --'
 alias ssht='echo "[ssh 连接tart虚拟机]" >&2;ssh uv@$(tart ip tahoe-base)'
@@ -919,18 +1161,42 @@ alias rsyncr='echo "[rsync 源 目的网络。远程格式 user@host:/path/to/]"
 alias rsyncrb='echo "[rsync 源 目的慢速网络。远程格式 user@host:/path/to/]" >&2; rsync -av --progress --stats --partial --partial-dir=.rsync-partial --timeout=30 --bwlimit=5000 -e "ssh -p 22 -o ServerAliveInterval=15 -o ConnectTimeout=20" '
 
 # dd
-alias ddp='echo "[给dd发信号显示进度信息]" >&2; sudo watch -n 5 killall -USR1 dd'
+alias ddp='echo "[给dd发信号显示进度信息]" >&2; watch -n 5 "sudo killall -USR1 dd"'
 
 # du
-alias dus='echo "[降序列出各个文件的大小]" >&2; find . -type f -exec du -b {} + | sort -n -r | numfmt --to=iec'
+dus() {
+  local target="${1:-.}"
+  echo "[降序列出 $target 目录下各个文件的大小]" >&2
+  find "$target" -type f -exec du -k {} + \
+    | sort -n -r \
+    | awk '{
+        size = $1 * 1024
+        split("B K M G T P", unit, " ")
+        i = 1
+        while (size >= 1024 && i < 6) { size /= 1024; i++ }
+        if (i == 1)
+          printf "%d%s\t%s\n", size, unit[i], substr($0, index($0, $2))
+        else
+          printf "%.1f%s\t%s\n", size, unit[i], substr($0, index($0, $2))
+      }'
+}
 alias dud='echo "[降序列出各个子目录的大小]" >&2; du -hd1 . 2>/dev/null | sort -h -r'
 duh() {
     local target="${1:-.}"
     echo "[列出 $target 空间占用最大的前 10 个文件或目录]"
-    # sudo du -sb "$target"/* "$target"/.* 2>/dev/null | sort -n -r | numfmt --to=iec | head -10
-    sudo find "$target" -maxdepth 1 -mindepth 1 \( -type f -o -type d \) -print0 \
-      | sudo xargs -0 -r du -sb \
-      | sort -n -r | numfmt --to=iec | head -10
+
+    sudo find "$target" -mindepth 1 -maxdepth 1 -print0 2>/dev/null \
+      | sudo xargs -0 du -sk 2>/dev/null \
+      | sort -k1,1nr \
+      | head -10 \
+      | awk '{
+          size = $1 * 1024
+          split("B KiB MiB GiB TiB", unit, " ")
+          i = 1
+          while (size >= 1024 && i < 5) { size /= 1024; i++ }
+          sub(/^[ \t]*[0-9]+[ \t]+/, "")
+          printf "%.1f%s\t%s\n", size, unit[i], $0
+        }'
 }
 # udisksctl
 alias udj='echo "[弹出 U 盘]" >&2; sync; udisksctl power-off -b'
@@ -938,25 +1204,27 @@ alias udj='echo "[弹出 U 盘]" >&2; sync; udisksctl power-off -b'
 # mount 使用当前用户权限挂载 Windows 分区 U 盘，用于防止默认参数使用 root 用户权限不方便当前用户读写
 mntfat() {
     echo "[挂载 FAT 文件系统的分区设备 $1 到目录 $2，使用当前用户权限]"
-    local _uid=$(id -u $USER)
-    local _gid=$(id -g $USER)
-    sudo mount -t vfat -o rw,nosuid,nodev,noatime,uid=$_uid,gid=$_gid,umask=0000,codepage=437,iocharset=ascii,shortname=mixed,showexec,utf8,flush,errors=remount-ro "$1" "$2"
+    local _uid=$(id -u)
+    local _gid=$(id -g)
+    sudo mount -t vfat -o rw,nosuid,nodev,noatime,uid="$_uid",gid="$_gid",umask=0000,codepage=437,iocharset=ascii,shortname=mixed,showexec,utf8,flush,errors=remount-ro "$1" "$2"
 }
 mntntfs() {
     echo "[挂载 NTFS 文件系统的分区设备 $1 到目录 $2，使用当前用户权限]"
-    local _uid=$(id -u $USER)
-    local _gid=$(id -g $USER)
-    sudo mount -t ntfs3 -o rw,nosuid,nodev,noatime,uid=$_uid,gid=$_gid,windows_names,iocharset=utf8 "$1" "$2"
+    local _uid=$(id -u)
+    local _gid=$(id -g)
+    sudo mount -t ntfs3 -o rw,nosuid,nodev,noatime,uid="$_uid",gid="$_gid",windows_names,iocharset=utf8 "$1" "$2"
 }
 mntexfat() {
     echo "[挂载 exFAT 文件系统的分区设备 $1 到目录 $2，使用当前用户权限]"
-    local _uid=$(id -u $USER)
-    local _gid=$(id -g $USER)
-    sudo mount -t exfat -o rw,nosuid,nodev,noatime,uid=$_uid,gid=$_gid,fmask=0022,dmask=0022,iocharset=utf8,errors=remount-ro "$1" "$2"
+    local _uid=$(id -u)
+    local _gid=$(id -g)
+    sudo mount -t exfat -o rw,nosuid,nodev,noatime,uid="$_uid",gid="$_gid",fmask=0022,dmask=0022,iocharset=utf8,errors=remount-ro "$1" "$2"
 }
 mntram() {
     echo "[映射内存目录 $1，用完了记得要解除挂载：sync; sudo umount $1]"
-    sudo mount --mkdir -t ramfs ramfs "$1" && sudo chown $(id -u):$(id -g) "$1"
+    # sudo mount --mkdir -t tmpfs -o size=1G,size=1G tmpfs "$1"
+    # ramfs 不设上限、不可换出，写爆会直接触发 OOM，但文件内容不落盘
+    sudo mount --mkdir -t ramfs ramfs "$1" && sudo chown "$(id -u):$(id -g)" "$1"
 }
 mntsmb() {
     # SMB 服务器地址，如 192.168.1.100
@@ -993,8 +1261,16 @@ alias hexdumps='hexdump -C'
 alias qrens='qrencode -t ANSIUTF8'
 
 # 生成密码
-alias passs='echo "[生成16个字符的强密码]" >&2; cat /dev/random |tr -dc "!@#$%^&*()-+=0-9a-zA-Z" | head -c16'
-alias passr='printf "[16 个随机字符作为密码]\n\n" >&2; cat /dev/urandom | tr -dc "a-zA-Z0-9" | head -c 16; echo'
+passs() {
+  printf '%s\n' '[生成16个字符的强密码]' >&2
+  LC_ALL=C tr -dc '!@#$%^&*()_+=0-9A-Za-z-' </dev/random | head -c16
+  printf '\n'
+}
+passr() {
+  printf '%s\n\n' '[16 个随机字符作为密码]' >&2
+  LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c16
+  printf '\n'
+}
 passf() {
     # 256 随机字节作为密钥文件，过滤了换行符
     # passf > key.bin          # 保存为文件
@@ -1035,7 +1311,7 @@ token_put() {
     # --- macOS ---
     if [[ $_MYPROMPT_OS_TYPE = 'macos' ]]; then
         # -U : 如果已存在则更新，-T : 只允许 /usr/bin/security 访问（避免弹窗）
-        # security 的 -w 不支持 stdin 只能把密码写到命令行
+        # security 的 -w 不支持 stdin 只能把密码写到命令行，同机其他用户 ps 可见。
         security add-generic-password -T /usr/bin/security \
           -U -a "$USER" -s "$name" -w "$token" 2>/dev/null
         if [[ $? -eq 0 ]]; then
@@ -1151,7 +1427,8 @@ alias gtdh='echo "[差异：工作区与仓库]" >&2; git diff HEAD'
 alias gtdh2='echo "[差异：最近的两次提交记录]" >&2; git diff HEAD~ HEAD'
 alias gtl='echo "[提交记录：树形]" >&2; git log --oneline --graph'
 gtlm() {
-    # 提交记录：本地远程库对比本地库
+    # 对比远程跟踪分支（本地远程库）和本地库的提交差异：只显示 远程有、本地没有 的提交，不显示本地领先远程的提交
+    #   对比的是当前 HEAD 和 origin/$branch，不是本地 $branch 分支和远程 $branch 分支
     #   无参数会自动尝试 master，再尝试 main
     #   入参支持传 dev 或 origin/dev 两种格式
     local branch="${1:-}"
@@ -1180,57 +1457,102 @@ gtlm() {
         return 1
     fi
 
-    echo "[提交记录：本地远程库对比本地库--$branch]" >&2
-    git log --graph --oneline "HEAD..origin/$branch" --
+    echo "[提交记录：远程有、本地没有 的提交（origin/$branch）]" >&2
+    # git log --graph --oneline @{u}..HEAD    # 本地领先上游的提交
+    # git log --graph --oneline HEAD..@{u}    # 上游领先本地的提交
+    # git log --graph --oneline @{u}...HEAD   # 双向对比
+    # git log --graph --oneline origin/master...HEAD
+    git log --graph --oneline "HEAD..origin/$branch"
 }
 alias gtlb='echo "[提交记录：对比分支，需要给出两分支名，二点三点分隔效果不同]" >&2; git log --left-right --oneline'
 alias gtba='echo "[分支：全部分支及跟踪关系、最近提交及注释]" >&2; git branch -avv'
-alias gtro='echo "[远程信息]" >&2; git remote show origin'
+alias gtro='echo "[远程信息会联网，在某些环境会卡住]" >&2; git remote show origin'
 alias gtr3='echo "[git编辑最近3条历史提交]" >&2; git rebase -i HEAD~3'
 alias gtcd3='echo  "[精简diff3信息]" >&2; sed -n "/||||||| merged common ancestor/,/>>>>>>> Temporary merge branch/!p"'
 alias gtpull='echo "[github 经常断连，自动重试 pull 直至成功]" >&2; while ! git pull --rebase; do printf "[Retry pull...]\n\n"; sleep 1; done'
 alias gtpush='echo "[github 经常断连，自动重试 push 直至成功]" >&2; while ! git push; do printf "[Retry push...]\n\n"; sleep 1; done'
 gtaddr() {
-    echo "[把 github.com 的 https 地址转为 git@ 地址，方便鉴权登录github]"
-    echo ${1//https:\/\/github.com\//git@github.com:}
+    echo "[把 github.com 的 https 地址转为 git@ 地址，方便鉴权登录github]" >&2
+    printf '%s\n' "${1//https:\/\/github.com\//git@github.com:}"
 }
 ghaddr() {
-    # [无法访问 github 的解决方案](git_usage)
-    echo "[更新本地 hosts 文件的 github.com 地址]"
-    local tfile=$(mktemp)
-
+    # [无法访问 github 的解决方案](git_usage.md)
+    echo "[更新本地 hosts 文件的 github.com 地址]" >&2
+    local tfile newfile bak confirm
+    # 对端文件是有特殊标记的区段，方便整体加入文件或更新内容
     # 备选 https://raw.githubusercontent.com/521xueweihan/GitHub520/refs/heads/main/hosts
-    curlgh https://raw.githubusercontent.com/maxiaof/github-hosts/master/hosts > "$tfile" || rm -f "$tfile"
+    local url='https://raw.githubusercontent.com/maxiaof/github-hosts/master/hosts'
+    local m_start='#Github Hosts Start'
+    local m_end='#Github Hosts End'
 
-    if [[ ! -s "$tfile" ]]; then
-        echo '获取 github 地址列表失败！'
-        return 1
+    tfile=$(mktemp)   || { echo '创建临时文件失败' >&2; return 1; }
+    newfile=$(mktemp)  || { echo '创建临时文件失败' >&2; rm -f "$tfile"; return 1; }
+
+    curlgh "$url" > "$tfile" || { echo '获取 github 地址列表失败！' >&2; return 1; }
+    [ -s "$tfile" ] || { echo '下载内容为空！' >&2; return 1; }
+
+    # 如果是 dos 格式则转
+    sed -i 's/\r$//' "$tfile"
+
+    # 下载内容校验：标记齐全
+    if ! grep -qF -- "$m_start" "$tfile" || ! grep -qF -- "$m_end" "$tfile"; then
+        echo '下载内容校验失败（缺少 Github Hosts 标记），已中止' >&2; return 1
     fi
 
-    local REPLY
+    # 防止下载的文件末尾没有换行，没有换行就补一个
+    if [ -n "$(tail -c 1 "$tfile")" ]; then
+        printf '\n' >> "$tfile"
+    fi
 
     printf "确认写入? [y/N]: " >&2
-    read -r REPLY
-    if [[ ! $REPLY =~ ^[Yy] ]]; then
+    read -r -n 1 confirm
+    printf '\n' >&2
+
+    if [[ ! "$confirm" =~ ^[Yy] ]]; then
         echo "已取消" >&2
-        rm "$tfile"
-        return 1
+        return 2
     fi
 
-    # 远程文件为方便自动更新加入了头尾标记，范围内替换即可
-    if grep 'Github Hosts Start' /etc/hosts >/dev/null 2>&1; then
+    # 预热下
+    sudo -v || return 1
+
+    bak="/etc/hosts.bak.$(date +%Y%m)"
+    sudo cp -p /etc/hosts "$bak" || { echo '备份失败' >&2; return 1; }
+
+    # 远程文件为方便自动更新加入了头尾标记，范围内替换
+    if grep -qF -- "$m_start" /etc/hosts && grep -qF -- "$m_end" /etc/hosts; then
+
+        # 之前已经更新过了有标记，则直接替换范围
+
+        # 注意对整个 /etc/hosts 去重了
         sed '/#Github Hosts Start/,/#Github Hosts End/ {
             /#Github Hosts Start/ {
                 r '"$tfile"'
                 d
             }
             /#Github Hosts End/!d
-        }' /etc/hosts |awk '!a[$0]++' |sudo tee /etc/hosts
+        }' /etc/hosts |awk '!a[$0]++' > "$newfile" || { echo '替换文件内容错误' >&2; return 1; }
+
     else
-        cat "$tfile" |sudo tee -a /etc/hosts
+        # 初次追加原文中并没有标记，直接追加即可
+        # 防止 /etc/hosts 末尾没有换行直接追加，没有换行就补一个
+        {
+            cat /etc/hosts
+            [ "$(tail -c 1 /etc/hosts | wc -l)" -eq 0 ] && printf '\n'
+            cat "$tfile"
+        } > "$newfile" || { echo '替换文件内容错误' >&2; return 1; }
+
     fi
 
-    rm "$tfile"
+    sudo cp "$newfile" /etc/hosts || { echo '替换文件失败，恢复原文件' >&2; sudo cp "$bak" /etc/hosts; return 1; }
+
+    echo "已更新，请查看文件内容，如需恢复见备份文件：$bak" >&2
+    cat /etc/hosts >&2
+
+    rm -f "$tfile"
+    rm -f "$newfile"
+
+    return 0
 }
 
 # huggingface.co 镜像站 hf-mirror.com 可能没有代理 Xet 的 CAS（内容寻址存储）服务器，
@@ -1262,7 +1584,10 @@ ggkd() {
 }
 alias ggvs='echo "[使用临时钥匙圈验证文件签名，如 ggvs ./fedora.gpg xxx.sign xxx.zip 或 ggvs ./fedora.gpg xxx.CHECHSUM]" >&2; gpgv --keyring'
 alias ggv='echo "[验证签名]" >&2; gpg --verify'
-alias gges='echo "[非对称算法加密并签名，参数太多，只给出提示]" >&2; echo "gpg -s -u 'sender@xxx.com' -r 'reciver@xxx.com' -e msg.txt"'
+gges() {
+  echo '[非对称算法加密并签名，参数太多，只给出提示]' >&2
+  echo "gpg -s -u 'sender@xxx.com' -r 'reciver@xxx.com' -e msg.txt" >&2
+}
 alias ggcs='echo "[对称算法加密，默认选择当前可用的私钥签名，可用 -u 指定，默认生成的.gpg文件。]" >&2; gpg -s --cipher-algo AES-256 -c'
 # 解密并验签，需要给出文件名或从管道流入，默认输出到屏幕
 alias ggd='gpg -d'
@@ -1278,11 +1603,6 @@ ggkupd() {
     echo "检查 gpg 签名..."
     gpg --check-sigs
 }
-# openssl 常用命令
-# 对称算法加密，如 `echo abc |ssle` 输出到屏幕， `ssle -in 1.txt -out 1.txt.asc` 操作文件，加 -kfile 指定密钥文件
-alias ssle='openssl enc -e -aes-256-cbc -md sha512 -pbkdf2 -iter 9876543 -salt'
-# 对称算法解密，如 `cat 1.txt.asc |ssld` 输出到屏幕，`ssld -in 1.txt.asc -out 1.txt`操作文件，加 -kfile 指定密钥文件
-alias ssld='openssl enc -d -aes-256-cbc -md sha512 -pbkdf2 -iter 9876543 -salt'
 
 # dnf
 alias dnfp='echo "[dnf搜索包含指定命令的软件包]" >&2; dnf provides'
@@ -1316,19 +1636,29 @@ fpks() {
 }
 
 # 容器化
-# Debian 系skopeo命令的版本太旧了，也不想开通 Backports 仓库，直接用容器运行
+# Debian 系skopeo命令的版本太旧了，也不想开通 Backports 仓库，直接用 docker 运行
 if [[ $_MYPROMPT_OS_TYPE != 'wsl' && -f /etc/debian_version ]]; then
     skopeo() {
+        local -a mounts=(-v /var/run/docker.sock:/var/run/docker.sock)
+        local -a envs=()
+
+        if [ -f "$HOME/.docker/config.json" ]; then
+            mounts+=(-v "$HOME/.docker/config.json:/root/.docker/config.json:ro")
+            envs+=(-e "REGISTRY_AUTH_FILE=/root/.docker/config.json")
+        fi
+
+        if [ -d /etc/docker/certs.d ]; then
+            mounts+=(-v /etc/docker/certs.d:/etc/containers/certs.d:ro)
+        fi
+
         docker run --rm \
-          -v /var/run/docker.sock:/var/run/docker.sock \
-          -v "$HOME/.docker/config.json":/root/.docker/config.json:ro \
-          -v /etc/docker/certs.d:/etc/containers/certs.d:ro \
-          -e REGISTRY_AUTH_FILE=/root/.docker/config.json \
-          quay.io/skopeo/stable:latest "$@"
+            "${mounts[@]}" \
+            "${envs[@]}" \
+            quay.io/skopeo/stable:latest "$@"
     }
 fi
 
-# podman
+# podman 注意依赖 skopeo
 pdms() {
     echo "[podman 列出镜像详细信息，需要完整的镜像地址]"
     skopeo inspect --format '{{json .}}' docker://${1} |jq .
@@ -1359,7 +1689,7 @@ pdmv() {
         echo "容器 '$c' 使用了卷：$(podman inspect $c --format='{{range .Mounts}}{{.Name}} {{end}}' )" >&2
     done
 }
-# 操作私有容器仓库
+# 操作私有容器仓库，这里使用 --tls-verify=false 取消了证书依赖
 alias pdmr='echo "[podman 列出私有仓库 ${PDMREPO} 的所有镜像]" >&2; curl -s http://${PDMREPO}/v2/_catalog | jq'
 pdmrl() {
   echo "[podman 列出私有仓库 ${PDMREPO} 的全部镜像及标签]" >&2
@@ -1387,7 +1717,7 @@ pdmrm() {
     local tag=$(basename "$1" |cut -d: -f2)
     local sha="$2"
     echo "[podman 删除私有仓库的镜像 ${PDMREPO}/$img:$tag，sha256摘要: ${sha}]" >&2
-    curl -v -H 'Accept: application/vnd.docker.distribution.manifest.v2+json' -X DELETE http://${PDMREPO}/v2/${img}/manifests/sha256:${sha}
+    curl -v -H 'Accept: application/vnd.docker.distribution.manifest.v2+json' -X DELETE "http://${PDMREPO}/v2/${img}/manifests/sha256:${sha}"
     echo "注意：登录仓库的 tty 运行垃圾收集(GC)才能真正的释放磁盘空间"
 }
 pdmrcpd() {
@@ -1422,7 +1752,7 @@ dboxstop() {
     local boxname
     distrobox-list --no-color |sed 1d |cut -d '|' -f 2 |while read boxname
     do
-        distrobox-stop --yes $boxname
+        distrobox-stop --yes "$boxname"
     done
 }
 
@@ -1450,13 +1780,13 @@ rmjunk() {
 
     echo ""
     echo "===================================="
-    echo "以上文件将被删除，确认继续吗？"
 
     local confirm
-    echo -n "输入 y 确认删除，输入其他任意键取消: "
-    read confirm
+    printf '以上文件将被删除，确认继续吗？(y/N): '
+    read -r -n 1 confirm
+    printf '\n'
 
-    if [ "$confirm" = "y" ] || [ "$confirm" = "Y" ]; then
+    if [[ "$confirm" =~ ^[Yy] ]]; then
         # 若文件变化会导致提示与删除不一致
         find . -type f \( -name ".DS_Store" -o -name "._*" \) -size -10k -delete 2>/dev/null
         echo "✅ 已全部删除"
@@ -1536,7 +1866,7 @@ PS1conda_env_name() {
 # virtualenv 自定义环境名格式，禁止 activate 命令脚本中在 PS1 变量添加环境名称
 export VIRTUAL_ENV_DISABLE_PROMPT=1
 PS1virtualenv_envname() {
-    [[ -n $VIRTUAL_ENV ]] && printf '(venv:%s)' "$(basename $VIRTUAL_ENV)"
+    [[ -n "$VIRTUAL_ENV" ]] && printf "(venv:%s)" "${VIRTUAL_ENV##*/}"
 }
 
 PS1git_branch_name() {
@@ -1546,35 +1876,34 @@ PS1git_branch_name() {
     fi
 
     # 优先使用 __git_ps1() 取分支名信息，如果取到有效的 git 信息，就直接打印出来，然后退出函数
-    #
-    #   如果使用git for Windows自带的mintty bash，它自带git状态脚本(貌似Debian系的bash都有)
-    #   只要启动bash ，其会自动 source C:\Program Files\Git\etc\profile.d\git-prompt.sh，
+    # 自定义命令提示符，实现用户 cd 到git管理的目录就会显示git状态字符串，
+    # 可以在PS1变量拼接中调用函数 $(__git_ps1 "(%s)")，Debian系的bash都自带：
+    #   https://github.com/git/git/blob/master/contrib/completion/git-prompt.sh
+    # Windows 下的 git for Windows 自带的 mintty bash，也支持 git 状态脚本，
+    #   只要会话登录，其会自动 source C:\Program Files\Git\etc\profile.d\git-prompt.sh，
     #   最终 source C:\Program Files\Git\mingw64\share\git\completion\git-prompt.sh。
-    #   这样实现了用户 cd 到git管理的目录就会显示git状态字符串。
-    #   来源 https://github.com/git/git/blob/master/contrib/completion/git-prompt.sh
-    #   如果自定义命令提示符，可以在PS1变量拼接中调用函数 $(__git_ps1 "(%s)") ，
-    #   可惜tag和hashid的提示符有点丑，为了显示速度快，忍忍得了
+    # 可惜tag和hashid的提示符有点丑，为了显示速度快，忍忍得了
     if command -v __git_ps1 >/dev/null 2>&1; then
-        # __git_ps1 居然透传 $?，前面的命令执行结果被它作为返回值了，只能先执行个无意义命令清一下执行状态，后面也不能用它的返回值判断是否执行成功
-        # NOTE:另外，如果用 local 声明并赋值变量 _pp_git_pt，就无法取到执行语句的返回值了 SC2155
-        _pp_git_pt=$(true; __git_ps1 '%s' 2>/dev/null)
-        if [ "$?" = "0" ]; then
+        # 注意 __git_ps1 透传 $?，前面的命令执行结果被它作为返回值了，只能先执行个无意义命令 `true` 清一下执行状态，后面也不要用它的返回值判断是否执行成功
+        local _pp_git_pt=$(true; __git_ps1 '%s' 2>/dev/null)
+        if [ -n "$_pp_git_pt" ]; then
             # 如果是有效的 git 信息，这里就直接打印并退出函数
             printf "%s" "$_pp_git_pt"
-            unset _pp_git_pt
             return
         fi
-
-        unset _pp_git_pt
     fi
 
     # __git_ps1 没取到有效信息，则自行获取git信息
     # 一条命令取当前分支名
     # 命令 git symbolic-ref 在裸仓库或 .git 目录中运行不报错，都会打印出当前分支名，
     # 如果当前分支是分离的，返回 1,不在当前分支，返回 128
-    # NOTE:如果用 local 声明变量 _pp_branch_name，就无法取到执行语句的返回值了 SC2155
-    _pp_branch_name=$(git symbolic-ref --short -q HEAD 2>/dev/null)
-    local exitcode="$?"
+    # local exitcode="$?"  # NOTE: 用 local 声明变量时直接赋值，会无法取到执行语句的返回值了 SC2155
+    local _pp_branch_name exitcode
+    if _pp_branch_name=$(git symbolic-ref --short -q HEAD 2>/dev/null); then
+        exitcode=0
+    else
+        exitcode=$?
+    fi
 
     case "$exitcode" in
         '0')
@@ -1594,16 +1923,13 @@ PS1git_branch_name() {
             ;;
         *)
             # exitcode 是其它数字的，视为不在 git 环境中，不做任何打印输出
-            unset _pp_branch_name
             return
             ;;
     esac
-
-    unset _pp_branch_name
 }
 
 PS1git_branch_prompt() {
-    local branch=`PS1git_branch_name`
+    local branch=$(PS1git_branch_name)
 
     # branch 变量是空的说明不在 git 环境中，返回即可
     [[ $branch ]] || return
@@ -1664,6 +1990,7 @@ PS1_host_name() {
     fi
 
     if [[ $is_remote = true ]]; then
+        #printf '\[\e[0;35m\]%s\[\e[m\]' "$raw_host_name"
         printf '\033[0;35m%s\033[0m' "$raw_host_name"
     else
         printf '\033[0;32m%s\033[0m' "$raw_host_name"
@@ -1707,26 +2034,29 @@ PS1raspi_warn_info() {
     # command -v vcgencmd >/dev/null 2>&1 || return
     [[ $_MYPROMPT_OS_TYPE = 'raspi' ]] || return
 
-    local CPUTEMP=$(cat /sys/class/thermal/thermal_zone0/temp)
+    local CPUTEMP CPUTEMP_WARN CPUTEMP_WARN THROTT THROTT_WARN
+    local CPU_CORES LOAD_AVG_CAP LOAD_AVG LOAD_AVG_THLOD LOAD_AVG_WARN
 
+    [[ -r /sys/class/thermal/thermal_zone0/temp ]] || return
+    CPUTEMP=$(</sys/class/thermal/thermal_zone0/temp)
     [[ $CPUTEMP =~ ^[0-9]+$ ]] || return
 
     if [ "$CPUTEMP" -gt "60000" ] && [ "$CPUTEMP" -lt "70000" ]; then
-        local CPUTEMP_WARN="= CPU `vcgencmd measure_temp` ="
+        CPUTEMP_WARN="= CPU `vcgencmd measure_temp` ="
     elif [ "$CPUTEMP" -gt "70000" ];  then
-        local CPUTEMP_WARN="= CPU `vcgencmd measure_temp` IS VERY HIGH! SHUTDOWN NOW! ="
+        CPUTEMP_WARN="= CPU `vcgencmd measure_temp` IS VERY HIGH! SHUTDOWN NOW! ="
     fi
 
-    local THROTT=`vcgencmd get_throttled| cut -d= -f2`
+    THROTT=`vcgencmd get_throttled| cut -d= -f2`
     if [ "$THROTT" != "0x0" ]; then
-        local THROTT_WARN="= System throttled [$THROTT], check https://www.raspberrypi.com/documentation/computers/os.html#get_throttled ="
+        THROTT_WARN="= System throttled [$THROTT], check https://www.raspberrypi.com/documentation/computers/os.html#get_throttled ="
     fi
 
-    local CPU_CORES=`grep -e 'processor.*:' /proc/cpuinfo | wc -l`
-    local LOAD_AVG_CAP=`echo | awk -v cores="$CPU_CORES" '{printf("%.2f",cores*0.7)}'`
-    local LOAD_AVG=`cat /proc/loadavg | cut -d' ' -f 1`
-    local LOAD_AVG_THLOD=`echo | awk -v avg="$LOAD_AVG" -v cap="$LOAD_AVG_CAP" '{if (avg>cap) {print "1"} else {print "0"}}'`
-    (($LOAD_AVG_THLOD > 0)) && local LOAD_AVG_WARN="= AVG_LOAD 1min: $LOAD_AVG ="
+    CPU_CORES=`grep -e 'processor.*:' /proc/cpuinfo | wc -l`
+    LOAD_AVG_CAP=`echo | awk -v cores="$CPU_CORES" '{printf("%.2f",cores*0.7)}'`
+    LOAD_AVG=`cat /proc/loadavg | cut -d' ' -f 1`
+    LOAD_AVG_THLOD=`echo | awk -v avg="$LOAD_AVG" -v cap="$LOAD_AVG_CAP" '{if (avg>cap) {print "1"} else {print "0"}}'`
+    (($LOAD_AVG_THLOD > 0)) && LOAD_AVG_WARN="= AVG_LOAD 1min: $LOAD_AVG ="
 
     printf "%s%s%s" "$CPUTEMP_WARN" "$THROTT_WARN" "$LOAD_AVG_WARN"
 }

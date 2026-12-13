@@ -4171,7 +4171,7 @@ nerdtree 在左侧树形目录中的热键
 
 结合我自己使用的插件和 airline 的配置，vim 编辑后无需退出，运行命令 `:source ~/.vimrc` 重新加载即可。
 
-``` vim
+``` txt
 """"""""""""""""""""""""""""""""""""""""""""""""""""""
 " vim 的默认设置
 "   全局配置文件 /etc/vim/vimrc
@@ -4398,6 +4398,8 @@ let NERDTreeShowHidden=1
 " 后面是对应的命令以及回车键 <CR>
 map <C-n> :NERDTreeToggle<CR>
 
+
+"占位配对，为了 vscode 的括号未配置提示。]]]]
 ```
 
 #### vim 热键
@@ -6605,8 +6607,12 @@ hhighlighter 属于对 ack 的封装，但脚本名和函数名都太简单了�
 
 bat 可以通过设置 MANPAGER 环境变量，作为 man 的彩色分页器：
 
-    # 过时了 $ export MANPAGER="sh -c 'awk '\''{ gsub(/\x1B\[[0-9;]*m/, \"\", \$0); gsub(/.\x08/, \"\", \$0); print }'\'' | bat -p -lman'"
-    $ export MANPAGER="bat -plman"
+    $ export MANPAGER="sh -c 'awk '\''{ gsub(/\x1B\[[0-9;]*m/, \"\", \$0); gsub(/.\x08/, \"\", \$0); print }'\'' | bat -p -lman'"
+
+    # 官方后来改为 export MANPAGER="bat -plman" 反而有兼容性问题
+
+验证：
+
     $ man 2 select
 
 ### 读写配置文件 jq crudini yq
@@ -20074,19 +20080,45 @@ Supper Putty
 
     /home/user007/.zsh_compatible:bindkey:2: cannot bind to an empty key sequence
 
-这个问题其实不只存在于 kitty, 任何有自己独立的 terminfo 的 terminal (且其信息没有在 ncurses 中内置), 基本上都会有这个问题. 比如 Alacritty 也有这个问题.
+这个问题其实不只存在于 kitty, 任何有自己独立的 terminfo 的 terminal (且其信息没有在 ncurses 中内置), 基本上都会有这个问题. 比如 Alacritty/Ghostty 也有这个问题.
 
-这个问题在官方faq文档里面也有说明:
+问题原因是你使用了比较冷门的终端软件，比如 Ghostty 终端会自动设置 TERM=xterm-ghostty，但你当前登录的远程服务器（或 sudo 环境）的 terminfo 数据库里没有这个终端类型的记录，导致 setterm、clear、tmux 等程序可能弹出报错。
 
-I get errors about the terminal being unknown or opening the terminal failing when SSHing into a different computer?
+这个问题在 kitty 官方 faq 文档里面也有说明。
 
-This happens because the kitty terminfo files are not available on the server. You can ssh in using the following command which will automatically copy the terminfo files to the server:
+解决办法：
 
-    kitty +kitten ssh myserver
+1、把你终端的 terminfo 安装到远程服务器：
 
-This ssh kitten takes all the same command line arguments as ssh, you can alias it to ssh in your shell’s rc files to avoid having to type it each time:
+    infocmp -x xterm-ghostty | ssh 你的用户名@服务器地址 -- tic -x -
 
-    alias ssh="kitty +kitten ssh"
+终端软件替你封装了这个功能：
+
+    alias sshk="kitty +kitten ssh"
+
+    alias sshg="ghostty +ssh --"
+
+实测 sshg 无效，还是靠执行 `infocmp ...| ssh ...tic...` 解决。
+
+但是：即使这样设置了，保留了终端软件自己的值 xterm-ghostty，可以 ssh 到远程服务器了，你想使用远端服务器的 tmux/vi 状态栏高彩色还是解决不了，因为他们也不认识这个冷门终端的值，还不如用下面的方法 2 或 3 保证兼容性。
+
+2、舍弃终端软件特有的高级特性（如彩色样式特殊按键），但能保证基本功能可用。
+
+特别是如果你经常 SSH 到不同机器，可配置本地 ~/.ssh/config 文件，让 SSH 连接时自动把终端类型改为兼容性更好的 xterm-256color：
+
+```text
+Host *
+#   如果你使用了冷门的终端软件，见 [不常见终端模拟器可能会遇到 terminfo 问题](gnu_tools.md okletsgo)，
+#   强制使用兼容性最好的 xterm-256color，舍弃终端软件特有的高级特性（如彩色样式特殊按键），但能保证基本功能可用，
+#   远程服务器的 sshd_config 允许 AcceptEnv（通常默认允许）。
+    SetEnv TERM=xterm-256color
+```
+
+3、最强兼容性
+
+在 ~/.bash_profile 里配置 TERM=xterm-256color，但是这个是在启动 shell 之后才执行，而且是全局设置。
+
+如果你还有 tmux/vi 状态栏插件等都需要高彩色显示，只能这样设置。
 
 #### ConEmu 和 Cmder
 

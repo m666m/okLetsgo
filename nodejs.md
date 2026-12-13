@@ -192,11 +192,6 @@ npx：由 npm（Node 包管理器）提供的命令行工具，用于直接运�
 
     直接运行脚本：node your-script.js
 
-Yarn：一款新的JavaScript包管理工具。
-
-    如何在 Fedora 38/37/36 Linux 上安装 Yarn
-        https://www.linuxcapable.com/how-to-install-yarn-on-fedora-linux/
-
 #### npm 安装包默认不执行后处理脚本
 
     https://juejin.cn/post/7655309559436181542
@@ -247,13 +242,141 @@ npm V12 进行了一个"史上最大安全变更"：安装脚本以后不会自�
 
     allow-scripts=@anthropic-ai/claude-code
 
-### 使用 nvm 多版本切换工具
+### 包管理工具 pnpm 代替 npm
+
+npm / pnpm / yarn：管理项目依赖包（根据 package.json 下载 React、Vite 这些库）。
+
+    竞品 Yarn：一款新的JavaScript包管理工具。
+
+        如何在 Fedora 38/37/36 Linux 上安装 Yarn
+            https://www.linuxcapable.com/how-to-install-yarn-on-fedora-linux/
+
+传统包管理器的问题
+
+    想象一下，你参与了公司 10 个不同的前端项目，每个项目都依赖了 lodash@4.17.21。使用 npm 或 yarn，这个 lodash 包会被完整地下载和存储 10 次，在你电脑的 10 个不同的 node_modules 文件夹里。这造成了巨大的磁盘空间浪费。
+
+pnpm 的革命性方案：内容可寻址存储与硬链接
+
+    全局存储：当你安装一个包时，pnpm 会将其内容存储在一个全局的、单一版本的仓库中（通常位于 ~/.pnpm-store）。
+    硬链接：在你项目的 node_modules 中，pnpm 不会复制包的完整文件，而是创建指向全局存储中那些文件的硬链接。你可以把硬链接理解为一个"高级的快捷方式"，它和原文件共享同一份磁盘数据。
+
+    符号链接组织：为了保持 node_modules 的扁平化结构（便于 require 语句工作），pnpm 会创建一套精密的符号链接（软链接）来组织依赖树。
+
+通过这个机制，无论你有多少项目依赖同一个包，这个包在物理磁盘上都只保存一份。
+
+    全局仓库：~/.pnpm-store 目录
+
+    项目仓库：项目目录下的 .pmpm 目录
+
+#### 安装使用
+
+安装有多种方式：
+
+    # 使用 npm 安装
+    npm install -g pnpm
+
+    # macOS/Linux
+    curl -fsSL https://get.pnpm.io/install.sh | sh -
+
+    # Windows (PowerShell)
+    iwr https://get.pnpm.io/install.ps1 -useb | iex
+
+    pnpm --version
+
+安装后是全局生效的，无论哪个 node.js 版本都使用它，依赖包也会用硬链接解决空间占用问题。
+
+1、项目初始化项目创建包依赖文件 package.json 文件
+
+    pnpm init -y
+
+2、安装依赖包
+
+pnpm 的安装命令是 pnpm add <package-name>，相当于 npm install <package-name>。
+
+    # 安装所有依赖
+    pnpm install
+
+    # 添加依赖包
+    pnpm add <package-name>
+
+    # 添加开发依赖
+    pnpm add -D <package-name>
+
+    # 添加全局包
+    pnpm add -g <package-name>
+
+    # 安装指定版本
+    pnpm add <package-name>@<version>
+
+更新依赖
+
+    # 更新所有依赖
+    pnpm update
+
+    # 更新指定包
+    pnpm update <package-name>
+
+    # 更新到最新版本(忽略 package.json 中的版本范围)
+    pnpm update --latest
+    删除依赖
+    pnpm remove <package-name>
+
+3、运行脚本
+
+    # 运行 package.json 中定义的脚本
+    pnpm run <script-name>
+    # 一些常见的简写
+    pnpm start
+    pnpm test
+    pnpm build
+
+#### 配置文件
+
+在项目根目录创建 .npmrc 文件可以自定义 pnpm 的行为：
+
+    常用配置示例
+    # 设置国内镜像源(淘宝)
+    registry=https://registry.npmmirror.com
+
+    # 自动安装 peer dependencies
+    auto-install-peers=true
+
+    # 严格模式
+    strict-peer-dependencies=true
+
+    # shamefully-hoist(提升依赖,兼容某些工具)
+    shamefully-hoist=true
+
+    # 指定 node_modules 目录结构
+    node-linker=hoisted
+
+    # 设置存储目录
+    store-dir=~/.pnpm-store
+
+查看当前配置
+
+    pnpm config list
+
+设置配置项:
+
+    pnpm config set <key> <value>
+
+## 使用 nvm 多版本切换工具
 
 允许你在电脑上同时安装多个 node.js 版本，通过 nvm 进行切换使用。经常用于项目目录下自己建立一个 node.js 环境，执行项目会非常方便，不会干扰系统。
 
     https://github.com/nvm-sh/nvm
 
-        Windows 下的竞品 https://github.com/coreybutler/nvm-windows
+    Windows 下的竞品 https://github.com/coreybutler/nvm-windows
+
+nvm 与 npm 的关系：
+
+    nvm（选 Node 版本）
+    └── Node.js（每个版本自带一份 npm）
+            └── 项目里的包管理器（npm / pnpm / yarn 选一个）
+                └── 下载项目依赖
+
+每个 Node 版本都自带一个对应版本的 npm。当你用 nvm use 26 切到 Node 26 时，npm 也跟着变成 Node 26 捆绑的那个版本。但 pnpm 和 yarn 是独立安装的第三方工具，它们可以跨 Node 版本存在——你可以在 nvm 的不同 Node 版本下都用同一个 pnpm，也可以让 Corepack 按项目要求自动切换 pnpm 版本。
 
 安装 nvm
 
@@ -326,7 +449,7 @@ npm V12 进行了一个"史上最大安全变更"：安装脚本以后不会自�
 
 注意：nvm 迁移内部执行的是裸 npm install -g --quiet(nvm.sh:4674),而 npm 11.16+ 会拦截 claude 的 postinstall 脚本执行——不带 --allow-scripts 就装不进去。详见章节 [npm 安装包默认不执行后处理脚本]。
 
-#### 别名：node default current
+### 别名：node default current
 
 为了多版本并行，引入了几个概念，注意区分：
 
@@ -364,7 +487,7 @@ npm V12 进行了一个"史上最大安全变更"：安装脚本以后不会自�
 
     如果你执行了 nvm install node，只是安装了一个新版本，并更新了 node 别名，但不会自动切换当前会话的 Node 版本。当前终端仍然使用之前的版本（或者 default 版本），除非你手动执行 `nvm use node`。
 
-#### lts 版本概念
+### lts 版本概念
 
 为方便日常切换使用不同时期的大版本，引入了 lts 版本概念，每个大版本一个代号
 
