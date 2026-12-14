@@ -2945,16 +2945,16 @@ OpenAI 等人工智能助理是大势所趋了，不得不用了。启用会有�
 
 主要缺点是 Agent 模式比较笨，自动补全功能只支持 llama.cpp server 使用其特有的 /infill 端点，即不支持其它本地推理引擎。
 
+1、不从 llama-vscode 的预置进行选择（它会自己运行一个llama-server 用户无法定制），而是使用本地已在运行使用的自定义模型
+
 推荐模型搭配：
 
-    https://github.com/ggml-org/llama.vscode/wiki/Manage-embeddings-models#1
+    https://github.com/ggml-org/llama.vscode/wiki/Manage-embeddings-models
 
     tools       Qwen3-Coder-30B-A3B             Agent 执行核心，工具调用纪律更稳的优先，其实 Qwen4-35B-A3B 写代码更优
-    chat        Qwen4-35B-A3B                   尽量用通用模型，选择代码生成质量高的，用于对话和文本编辑
+    chat        Qwen4-35B-A3B                   通用模型，选择智商高写分析能力强的，用于对话和文本编辑
     completion  Qwen2.5-Coder-1.5B              补全强制要求 FIM 兼容模型，注意下载 FIM 版的
     embeddings  nomic-embed-text 或 Dmeta-embedding-zh    按中英文需求选一个，注意需要单独以 --embeddings 参数启动一个不同端口的 llama-server。
-
-1、不让 llama-vscode 自行运行模式，而是使用本地已在运行使用的模型
 
 在 llama-vscode 菜单或 Llama Agent 界面中，选择 Environment 按钮：
 
