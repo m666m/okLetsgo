@@ -632,6 +632,43 @@
     "vim.statusBarColors.easymotioninputmode": "#c52929",
     "vim.statusBarColors.surroundinputmode": "#c52929",
     "C_Cpp.default.compilerPath": "/usr/lib64/ccache/gcc",
+    // llama-vscode 设置使用自定义模型
+    "llama-vscode.chat_models_list": [
+        {
+            "name": "qwen4_think",
+            "localStartCommand": "",
+            "endpoint": "http://127.0.0.1:12345",
+            "aiModel": "qwen4_think",
+            "isKeyRequired": false
+        }
+    ],
+    "llama-vscode.completion_models_list": [
+        {
+            "name": "coder_completion",
+            "localStartCommand": "",
+            "endpoint": "http://127.0.0.1:12345",
+            "aiModel": "coder_completion",
+            "isKeyRequired": false
+        }
+    ],
+    "llama-vscode.embeddings_models_list": [
+        {
+            "name": "nomic-embed",
+            "localStartCommand": "",
+            "endpoint": "http://127.0.0.1:12346",
+            "aiModel": "nomic-embed",
+            "isKeyRequired": false
+        }
+    ],
+    "llama-vscode.tools_models_list": [
+        {
+            "name": "qwen4_think",
+            "localStartCommand": "",
+            "endpoint": "http://127.0.0.1:12345",
+            "aiModel": "qwen4_think",
+            "isKeyRequired": false
+        },
+    ],
     //////////////////////////////////////////////////////////////////
     //
     // 下面这些是vscode自己加的，随时变
