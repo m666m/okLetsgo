@@ -2059,7 +2059,7 @@ zstyle :compinstall filename '$HOME/.zshrc'
 
 # 补全样式
 zstyle ':completion:*' menu select
-zstyle ':completion:*' matcher-list 'm:{a-z}={A-Z}'  # 大小写不敏感
+# zstyle ':completion:*' matcher-list 'm:{a-z}={A-Z}'  # 大小写不敏感
 zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS}  # 使用 ls 颜色
 zstyle ':completion:*' rehash true  # 自动重新哈希
 

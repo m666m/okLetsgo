@@ -2917,9 +2917,44 @@ OpenAI 等人工智能助理是大势所趋了，不得不用了。启用会有�
 
 设置完成后，重新启动VSCode，Copilot应该可以正常工作。
 
-##### 开源免费的 AI 编程助手 Continue
+##### 本地 AI 编程助手
 
-Continue.continue
+主要有四个能力：
+
+    嵌入式文本  这个不是所有工具都需要，仅使用 RAG 等文本检索方式等使用
+
+    补全    小模型（7-14B）可用
+
+    聊天    小模型（7-14B）可用
+
+    工具调用 tool_call 或称 Agent 能力，对模型工具调用能力要求高：通常需要 Qwen 2.5 Coder 32B 级别才能稳定
+
+自动补全功能要求你使用的模型必须是 FIM（Fill-In-the-Middle）兼容的，通常这类模型文件名有 coder 字样。
+
+###### llama-vscode
+
+    https://github.com/ggml-org/llama.vscode
+
+面向本地模型、基于 llama.cpp 的代码补全与聊天工具。
+
+扩展 ID：
+
+    ggml-org.llama-vscode
+
+安装后，它会帮你下载并启动本地的 llama-server，然后直接利用该服务器提供行内补全（FIM）。它还提供了针对不同显存配置的推荐模型和启动参数，比如 16GB 显存以上可以用 --fim-qwen-7b-default 来启动服务。
+
+主要缺点是 Agent 模式比较笨，自动补全功能只支持 llama.cpp server 使用其特有的 /infill 端点，即不支持其它本地推理引擎。
+
+推荐模型搭配：
+
+    tools       Qwen3-Coder-30B-A3B             Agent 执行核心，工具调用纪律更稳
+    chat        Qwen4-35B-A3B                   代码生成质量高，用于对话和文本编辑
+    completion  Qwen2.5-Coder-1.5B              补全强制要求 FIM 兼容模型，注意下载 FIM 版的
+    embeddings  nomic-embed-text 或 Dmeta-embedding-zh    按中英文需求选一个
+
+###### 废弃 Continue
+
+Continue.continue 被收购了，目前是原有代码被社区维持。
 
     https://docs.continue.dev/ide-extensions/quick-start
 
@@ -3006,7 +3041,28 @@ models:
         "stop": ["<fim_prefix>", "<fim_suffix>", "<fim_middle>", "\n\n"]
       }' |jq
 
-##### Claude code 插件
+###### Tabby 支持团队管理的本地辅助编程服务
+
+可视作 GitHub Copilot 的自托管替代品。免费社区版主要限制是最多支持 5 个用户，适合个人、自由职业者或小团队。代码补全、问答等核心功能均包含在内。
+
+    Archived https://github.com/TabbyML/tabby
+        https://tabbyml.com
+
+扩展 ID：
+
+    TabbyML.vscode-tabby
+
+目前知道的隐私数据搜集是：serve 命令、加载的模型、CPU/CUDA 设备信息、Tabby 版本等。
+
+Tabby 支持团队管理，用 Web 管理页面提供了用户账户、单点登录（LDAP/OAuth）、仓库索引、团队管理等功能。
+
+它的设计目标是：一台带显卡的机器跑 Tabby 服务，团队里多个人、多种编辑器共用这一个补全后端。
+
+用 Docker 或发布版单独部署一个 Tabby 服务，然后 VS Code、JetBrains、Vim 等编辑器通过账户令牌连接到它。
+
+##### 云端模型插件
+
+Claude Code
 
     Anthropic.claude-code
 
@@ -3014,7 +3070,11 @@ models:
 
     https://zhuanlan.zhihu.com/p/2010502105002160834
 
-如果你在命令行终端已经使用了 claude code，可以安装它的官方 vs code 插件，替代 github Copilot。
+OPEN AI Codex：
+
+    openai.chatgpt
+
+如果你在命令行终端安装了 Claude Code 或 Codex，云端模型供应商会提供设置环境变量的方法。你的插件会自动使用这些设置，开箱即用。
 
 #### ACP 直接使用你的 Agent
 
