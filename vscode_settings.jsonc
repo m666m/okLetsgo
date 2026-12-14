@@ -662,12 +662,12 @@
     ],
     "llama-vscode.tools_models_list": [
         {
-            "name": "qwen4_think",
+            "name": "coder_tools",
             "localStartCommand": "",
             "endpoint": "http://127.0.0.1:12345",
-            "aiModel": "qwen4_think",
+            "aiModel": "coder_tools",
             "isKeyRequired": false
-        },
+        }
     ],
     //////////////////////////////////////////////////////////////////
     //

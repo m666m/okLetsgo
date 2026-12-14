@@ -2958,13 +2958,17 @@ OpenAI 等人工智能助理是大势所趋了，不得不用了。启用会有�
 
 在 llama-vscode 菜单或 Llama Agent 界面中，选择 Environment 按钮：
 
-Compl model 点击右侧 “More” 按钮：
+    Compl model 点击右侧 “More” 按钮：
 
-    弹出菜单选择 “Add external completion model...”。弹出输入自定义的名称如 nomic-embed，然后弹出输入端点地址如 http://127.0.0.1:12346，然后弹出输入模型名（alias） nomic-embed
+        弹出菜单选择 “Add external completion model...”。弹出输入自定义的名称如 nomic-embed，然后弹出输入端点地址如 http://127.0.0.1:12346，然后弹出输入模型名（alias） nomic-embed
 
-Chat model / Embs model / Tools model 操作同上。
+        以后再次选择时，可以在弹出菜单选择“Select/start completion model...”，会列出你之前设置过的这个模型，选择即可。
 
-Agent 选择：其实是设置系统级提示词，会自动调用前面的 Tools 模型，在 “More” 按钮选择 default 让系统填充默认提示词即可。
+    Chat model / Embs model / Tools model 操作同上。
+
+    Agent 选择：其实是设置系统级提示词，会自动调用前面的 Tools 模型，在 “More” 按钮选择 default 让系统填充默认提示词即可。
+
+设置完成后，记得点击下面的按钮 “Save as new env...” 以后就可以选择按钮“Select Env”，否则下次打开 VS Code 会发现需要重新选择一遍。
 
 3、如果你让 llama-vscode 自行运行模型，则它的 Tools 模型可以导出，让 VS Code 自带的 GitHub Copilot Chat 使用，在 Copilot 的模型列表中应该可以看到有个模型名为 “llama.vscode”，选择即可。
 
