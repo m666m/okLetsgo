@@ -546,7 +546,7 @@ if ls "$HOME"/.ssh/id_* >/dev/null 2>&1; then
         # SSH_AGENT_PID 在多数现代 SSH 客户端场景下已非必需，但如果确实需要，直接取 ExecMainPID 即可。
         agent_pid=$(systemctl --user show ssh-agent.service --property=ExecMainPID | awk -F= '{print $2}')
         # 通过进程树找到 ssh-agent 的实际 PID（需安装 pstree）
-        SSH_AGENT_PID=$(pstree -p $agent_pid | grep -oP 'ssh-agent\(\K\d+')
+        SSH_AGENT_PID=$(pstree -p $agent_pid | sed -n 's/.*ssh-agent(\([0-9][0-9]*\).*/\1/p')
         export SSH_AGENT_PID
 
         # 这个 ksshaskpass 没用
