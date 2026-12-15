@@ -19,7 +19,7 @@
 #
 # 4、 语法检查
 #   bash -n ~/.bash_profile
-#   shellcheck -s bash ~/.bash_profile
+#   运行 shellcheck -s bash ~/.bash_profile 严格检查
 #   zsh -n ~/.bash_profile 2>/dev/null || true
 #
 #  调试注意：当前已经有 alias 再定义同名函数时，会报错 syntax error，先 unalias 再定义函数即可。
@@ -272,7 +272,7 @@ curlgh() {
     # https://cdn.jsdelivr.net/gh/m666m/ask@main/install.sh
     local cdn_url
     # shellcheck disable=SC2001  # 需要正则回引号重组 URL，不能用 ${//}
-    cdn_url=$(echo "$raw_url" | sed 's|https://raw.githubusercontent.com/\([^/]*\)/\([^/]*\)/\([^/]*\)/\(.*\)|https://cdn.jsdelivr.net/gh/\1/\2@\3/\4|')
+    cdn_url=$(printf '%s\n' "$raw_url" | sed 's|https://raw.githubusercontent.com/\([^/]*\)/\([^/]*\)/\([^/]*\)/\(.*\)|https://cdn.jsdelivr.net/gh/\1/\2@\3/\4|')
 
     echo "[curlgh] 原始地址下载失败，尝试 CDN 地址: $cdn_url" >&2
 
@@ -742,7 +742,8 @@ envload() {
     echo "✓ Loaded env: $(basename "$file")" >&2
 }
 
-# unset 环境变量文件，只处理开头是 export 的行
+# unset 环境变量文件，只处理 export A=1 的形式
+# 不支持 export FOO="a b" 带引号、export A=1 B=2 多变量等场景
 envunload() {
     # 入参是文件名，则默认在 $HOME/.envs/ 下
     # 入参包含 / 则认为是绝对路径，直接使用
@@ -1151,7 +1152,7 @@ weather() { curl -s --connect-timeout 3 -m 5 "http://wttr.in/${1}"; }
 # ssh
 alias sshs='echo "[跳过其它各种协商使用密码连接主机]" >&2; ssh -o "PreferredAuthentications=keyboard-interactive,password"'
 alias sshme='echo "[断开ssh连接复用]" >&2; ssh -O exit'
-alias sshmn='echo "[不使用ssh连接复用]" >&2; ssh -o ControlPath=none -o ControlMaster=no"'
+alias sshmn='echo "[不使用ssh连接复用]" >&2; ssh -o ControlPath=none -o ControlMaster=no'
 alias sshk='echo "[使用kitty连接无terminfo的sshd服务器]" >&2; kitty +kitten ssh'
 alias sshg='echo "[使用ghostty连接无terminfo的sshd服务器]" >&2; ghostty +ssh --'
 alias ssht='echo "[ssh 连接tart虚拟机]" >&2;ssh uv@$(tart ip tahoe-base)'
@@ -1217,27 +1218,27 @@ alias udj='echo "[弹出 U 盘]" >&2; sync; udisksctl power-off -b'
 # mount 使用当前用户权限挂载 Windows 分区 U 盘，用于防止默认参数使用 root 用户权限不方便当前用户读写
 mntfat() {
     echo "[挂载 FAT 文件系统的分区设备 $1 到目录 $2，使用当前用户权限]"
-    local _uid=$(id -u)
-    local _gid=$(id -g)
-    sudo mount -t vfat -o rw,nosuid,nodev,noatime,uid="$_uid",gid="$_gid",umask=0000,codepage=437,iocharset=ascii,shortname=mixed,showexec,utf8,flush,errors=remount-ro "$1" "$2"
+    sudo mount -t vfat -o rw,nosuid,nodev,noatime,uid="$(id -u)",gid="$(id -g)",umask=0000,codepage=437,iocharset=ascii,shortname=mixed,showexec,utf8,flush,errors=remount-ro "$1" "$2"
 }
 mntntfs() {
     echo "[挂载 NTFS 文件系统的分区设备 $1 到目录 $2，使用当前用户权限]"
-    local _uid=$(id -u)
-    local _gid=$(id -g)
-    sudo mount -t ntfs3 -o rw,nosuid,nodev,noatime,uid="$_uid",gid="$_gid",windows_names,iocharset=utf8 "$1" "$2"
+    sudo mount -t ntfs3 -o rw,nosuid,nodev,noatime,uid="$(id -u)",gid="$(id -g)",windows_names,iocharset=utf8 "$1" "$2"
 }
 mntexfat() {
     echo "[挂载 exFAT 文件系统的分区设备 $1 到目录 $2，使用当前用户权限]"
-    local _uid=$(id -u)
-    local _gid=$(id -g)
-    sudo mount -t exfat -o rw,nosuid,nodev,noatime,uid="$_uid",gid="$_gid",fmask=0022,dmask=0022,iocharset=utf8,errors=remount-ro "$1" "$2"
+    sudo mount -t exfat -o rw,nosuid,nodev,noatime,uid="$(id -u)",gid="$(id -g)",fmask=0022,dmask=0022,iocharset=utf8,errors=remount-ro "$1" "$2"
 }
 mntram() {
-    echo "[映射内存目录 $1，用完了记得要解除挂载：sync; sudo umount $1]"
-    # sudo mount --mkdir -t tmpfs -o size=1G,size=1G tmpfs "$1"
+    local dir="${1-}"
+    [ -z "$dir" ] && { echo "用法: mntram <挂载目录>" >&2; return 1; }
+
+    # sudo mount --mkdir -t tmpfs -o size=1G tmpfs "$dir"
     # ramfs 不设上限、不可换出，写爆会直接触发 OOM，但文件内容不落盘
-    sudo mount --mkdir -t ramfs ramfs "$1" && sudo chown "$(id -u):$(id -g)" "$1"
+    sudo mkdir -p "$dir" || { echo "建立目录 $dir 失败！" >&2; return 1; }
+    sudo mount -t ramfs ramfs "$dir" || { echo "映射内存目录 $dir 失败！" >&2; return 1; }
+    sudo chown "$(id -u):$(id -g)" "$dir" || { echo "目录 $dir 设置属主失败！" >&2; sudo umount "$dir"; return 1; }
+    echo "[已映射内存目录 $dir（ramfs，无大小上限，写爆会 OOM）]" >&2
+    echo " 用完了记得要解除挂载: sync; sudo umount \"$dir\"" >&2
 }
 mntsmb() {
     # SMB 服务器地址，如 192.168.1.100
@@ -1289,7 +1290,7 @@ passf() {
     # passf > key.bin          # 保存为文件
     # passf | base64           # 输出base64
     # passf | xxd -p           # 输出十六进制
-    cat /dev/random | tr -d "\n" | head -c 256
+    LC_ALL=C head -c 256 /dev/random
 }
 
 # 桌面环境下执行命令行程序，对需要保护的凭证如密钥、密码等，不要用环境变量，尽量用钥匙圈 keyring/keychain
@@ -1720,12 +1721,14 @@ pdmrl() {
   done
 }
 pdmrs() {
+    # 入参形如 alpine:latest
     local img=$(echo "$1" |cut -d: -f1)
     local tag=$(echo "$1" |cut -d: -f2)
     echo "[podman 显示私有仓库 ${PDMREPO} 镜像名 ${img} 标签 ${tag} 的 manifests]" >&2
     curl -s http://${PDMREPO}/v2/${img}/manifests/${tag}
 }
 pdmrm() {
+    # 入参形如 alpine:latest 2d3a439e3
     local img=$(echo "$1" |cut -d: -f1)
     local tag=$(basename "$1" |cut -d: -f2)
     local sha="$2"
@@ -1910,7 +1913,7 @@ PS1git_branch_name() {
     # 一条命令取当前分支名
     # 命令 git symbolic-ref 在裸仓库或 .git 目录中运行不报错，都会打印出当前分支名，
     # 如果当前分支是分离的，返回 1,不在当前分支，返回 128
-    # local exitcode="$?"  # NOTE: 用 local 声明变量时直接赋值，会无法取到执行语句的返回值了 SC2155
+    # local exitcode="$?"  # NOTE: 用 local 声明变量时不要用执行的命令赋值，会吞掉执行语句的返回值 SC2155
     local _pp_branch_name exitcode
     if _pp_branch_name=$(git symbolic-ref --short -q HEAD 2>/dev/null); then
         exitcode=0
@@ -2016,12 +2019,17 @@ PS1_host_name() {
 # https://github.com/docker/cli/issues/3037
 # Windows 下的 wsl 环境，wsl 下的 docker，暂未研究
 PS1_container_name() {
+    local cname
+
     if [ -f "/run/.toolboxenv" ] || [ -e /run/.containerenv ]; then
         # $CONTAINER_ID
-        printf '\033[0;44m\U0001f4e6<%s>' $(cat /run/.containerenv | grep -oP "(?<=name=\")[^\";]+")
+        cname=${CONTAINER_ID:-$(sed -n 's/^name="\([^"]*\)".*/\1/p' /run/.containerenv 2>/dev/null)}
     elif [ -e /.dockerenv ]; then
-        printf '\033[0;44m\U0001f4e6<%s>' $(cat /.dockerenv | grep -oP "(?<=name=\")[^\";]+")
+        # Docker 的 /.dockerenv 是空文件，没有 name 字段
+        name=${CONTAINER_ID:-docker}
     fi
+
+    [ -n "$name" ] && printf '\033[0;44m\U0001f4e6<%s>' "$cname"
 }
 
 # Windows git bash(mintty) 设置命令行提示符 PS1
@@ -2047,35 +2055,36 @@ PS1raspi_warn_info() {
     # command -v vcgencmd >/dev/null 2>&1 || return
     [[ $_MYPROMPT_OS_TYPE = 'raspi' ]] || return
 
-    local CPUTEMP CPUTEMP_WARN CPUTEMP_WARN THROTT THROTT_WARN
-    local CPU_CORES LOAD_AVG_CAP LOAD_AVG LOAD_AVG_THLOD LOAD_AVG_WARN
+    local CPUTEMP CPUTEMP_WARN="" THROTT THROTT_WARN=""
+    local CPU_CORES LOAD_AVG_CAP LOAD_AVG LOAD_AVG_THLOD LOAD_AVG_WARN=""
 
     [[ -r /sys/class/thermal/thermal_zone0/temp ]] || return
     CPUTEMP=$(</sys/class/thermal/thermal_zone0/temp)
     [[ $CPUTEMP =~ ^[0-9]+$ ]] || return
 
     if [ "$CPUTEMP" -gt "60000" ] && [ "$CPUTEMP" -lt "70000" ]; then
-        CPUTEMP_WARN="= CPU `vcgencmd measure_temp` ="
-    elif [ "$CPUTEMP" -gt "70000" ];  then
-        CPUTEMP_WARN="= CPU `vcgencmd measure_temp` IS VERY HIGH! SHUTDOWN NOW! ="
+        CPUTEMP_WARN="= CPU $(vcgencmd measure_temp) ="
+    elif [ "$CPUTEMP" -ge "70000" ];  then
+        CPUTEMP_WARN="= CPU $(vcgencmd measure_temp) IS VERY HIGH! SHUTDOWN NOW! ="
     fi
 
-    THROTT=`vcgencmd get_throttled| cut -d= -f2`
-    if [ "$THROTT" != "0x0" ]; then
+    THROTT="$(vcgencmd get_throttled| cut -d= -f2)"
+    if [[ -n $THROTT && $THROTT != 0x0 ]]; then
         THROTT_WARN="= System throttled [$THROTT], check https://www.raspberrypi.com/documentation/computers/os.html#get_throttled ="
     fi
 
-    CPU_CORES=`grep -e 'processor.*:' /proc/cpuinfo | wc -l`
-    LOAD_AVG_CAP=`echo | awk -v cores="$CPU_CORES" '{printf("%.2f",cores*0.7)}'`
-    LOAD_AVG=`cat /proc/loadavg | cut -d' ' -f 1`
-    LOAD_AVG_THLOD=`echo | awk -v avg="$LOAD_AVG" -v cap="$LOAD_AVG_CAP" '{if (avg>cap) {print "1"} else {print "0"}}'`
+    CPU_CORES="$(grep -e 'processor.*:' /proc/cpuinfo | wc -l)"
+    LOAD_AVG_CAP=$(awk -v cores="$CPU_CORES" 'BEGIN { printf "%.2f", cores * 0.7 }')
+    LOAD_AVG=$(cat /proc/loadavg | cut -d' ' -f 1)
+    LOAD_AVG_THLOD=$(awk -v avg="$LOAD_AVG" -v cap="$LOAD_AVG_CAP" \
+        'BEGIN { print (avg + 0 > cap + 0) ? 1 : 0 }')
     (($LOAD_AVG_THLOD > 0)) && LOAD_AVG_WARN="= AVG_LOAD 1min: $LOAD_AVG ="
 
     printf "%s%s%s" "$CPUTEMP_WARN" "$THROTT_WARN" "$LOAD_AVG_WARN"
 }
 
 PS1raspi_warn_prompt() {
-    local raspi_warning=`PS1raspi_warn_info`
+    local raspi_warning=$(PS1raspi_warn_info)
     if [ -n "$raspi_warning" ]; then
         printf "====%s====" "$raspi_warning"
     fi
