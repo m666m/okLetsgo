@@ -2851,8 +2851,6 @@ Solarized Light（vscode 自带），这个是羊皮纸底色，但是语法高�
     “分析当前项目，写一份周报，并用微信发送给我。”
     “监控系统错误日志，如果发现异常，自动重启服务。”
 
-GitHub Copilot 只能购买商业版本才能使用本地大模型（ BYOK 功能可接入本地大模型，需要订阅 Copilot Business 或 Copilot Enterprise 计划），普通的个人版（Individual）订阅暂不支持。
-
 ##### 不得不用 github Copilot
 
 OpenAI 等人工智能助理是大势所趋了，不得不用了。启用会有两个提示：
@@ -2916,6 +2914,57 @@ OpenAI 等人工智能助理是大势所趋了，不得不用了。启用会有�
 然后，打开VSCode的设置，搜索 'http.proxy'，并设置代理地址和端口。
 
 设置完成后，重新启动VSCode，Copilot应该可以正常工作。
+
+###### 设置使用本地模型
+
+目前在界面选择本地模型，需要手动输入地址和模型名，但是其它参数比如思维深度并不设置，需要手动编辑
+
+    $HOME/Library/Application Support/Code/User/chatLanguageModels.json
+
+```json
+[
+    {
+        "name": "http://127.0.0.1:12345",
+        "vendor": "customendpoint",
+        "apiType": "chat-completions",
+        "models": [
+            {
+                "id": "qwen4_think",
+                "name": "qwen4_think",
+                "url": "http://127.0.0.1:12345",
+                "toolCalling": true,
+                "vision": true,
+                "maxInputTokens": 128000,
+                "maxOutputTokens": 16000,
+                "thinking": true,
+                "supportsReasoningEffort": [
+                    "none",
+                    "low",
+                    "high",
+                    "xhigh"
+                ],
+                "reasoningEffortFormat": "chat-completions"
+            }
+        ],
+        "settings": {
+            "qwen4_think": {
+                "reasoningEffort": "xhigh"
+            }
+        }
+    },
+    {
+        "name": "Copilot",
+        "vendor": "agent-host-copilotcli",
+        "settings": {
+            "customendpoint/http://127.0.0.1:12345/qwen4_think": {
+                "thinkingLevel": "xhigh"
+            }
+        }
+    }
+]
+```
+
+实测设置了深度思考输出内容也比较简洁，估计是为了追求速度对思维链有截断。这是编程助手类工具的共性。
 
 ##### 本地 AI 编程助手
 
