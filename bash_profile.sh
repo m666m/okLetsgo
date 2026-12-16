@@ -1809,6 +1809,8 @@ if [[ $_MYPROMPT_OS_TYPE = 'macos' ]]; then
 fi
 
 # 删除 macOS 制造的垃圾文件 ._xxx 和 .Dstore
+
+# 删除 macOS 制造的垃圾文件 ._xxx 和 .Dstore
 rmjunk() {
     find . -type f \( -name ".DS_Store" -o -name "._*" \) -size -10k -print 2>/dev/null
 
@@ -1817,16 +1819,20 @@ rmjunk() {
 
     local confirm
     printf '以上文件将被删除，确认继续吗？(y/N): '
-    read -r -n 1 confirm
+    read -r confirm
     printf '\n'
 
-    if [[ "$confirm" =~ ^[Yy] ]]; then
-        # 若文件变化会导致提示与删除不一致
-        find . -type f \( -name ".DS_Store" -o -name "._*" \) -size -10k -delete 2>/dev/null
-        echo "✅ 已全部删除"
-    else
-        echo "❌ 已取消，未删除任何文件"
-    fi
+    # 取第一个字符，兼容 bash / zsh / ksh / dash
+    case "${confirm%"${confirm#?}"}" in
+        [Yy]) ;;
+        *)
+            echo "❌ 已取消，未删除任何文件"
+            return
+            ;;
+    esac
+
+    find . -type f \( -name ".DS_Store" -o -name "._*" \) -size -10k -delete 2>/dev/null
+    echo "✅ 已全部删除"
 }
 
 ##############################################
