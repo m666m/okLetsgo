@@ -2079,6 +2079,15 @@ compinit
 # ohmyzsh 自带插件管理，在 plugin=() 段落启用内置插件，可以在这里加载那些 source xxx 的插件
 
 ######################
+# powerlevel10k
+
+# powerlevel10k 安装程序自动添加的，不用动
+source ~/powerlevel10k/powerlevel10k.zsh-theme
+
+# To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.
+[[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
+
+######################
 # 加载插件或小工具
 #
 # 如果是用 apt install 安装的发行版插件，位置在 /usr/share/ 目录
@@ -2090,33 +2099,20 @@ compinit
 
 # 加载插件：命令自动完成。如果是安装的发行版自带的，不需要在这里加载
 # source ~/.zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
-source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh
+#source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh
 
 # 加载插件：命令语法高亮。如果是安装的发行版自带的，不需要在这里加载
 # 官网提示要在配置文件的最后一行
 # source ~/.zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
-source /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+#source /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
 
 ######################
 # 配置插件
 
-# zsh 执行 cd xxx 命令后自动执行 ls 列出当前文件
-chpwd() ls -A
-chpwd
-
 # 插件 zsh-autosuggestions 命令自动完成的颜色太暗  # ,bg=cyan,bold,underline
 # zsh 手册的字符高亮部分：`man zshzle`
 # https://github.com/zsh-users/zsh-autosuggestions#suggestion-highlight-style
-ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE="fg=#006799,bold"
-
-######################
-# powerlevel10k
-
-# powerlevel10k 安装程序自动添加的，不用动
-source ~/powerlevel10k/powerlevel10k.zsh-theme
-
-# To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.
-[[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
+#ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE="fg=#006799,bold"
 
 # 自定义 powerlevel10k 状态栏图标
 # 1. 移除左侧的操作系统图标
@@ -2133,14 +2129,22 @@ POWERLEVEL9K_LEFT_PROMPT_ELEMENTS=(${POWERLEVEL9K_LEFT_PROMPT_ELEMENTS:#context}
 # 4. 将 status 和 context 按顺序添加到左侧开头
 POWERLEVEL9K_LEFT_PROMPT_ELEMENTS=(status context $POWERLEVEL9K_LEFT_PROMPT_ELEMENTS)
 
-######################
-# 工具补全（放在 compinit 之后）
-# eval "$(starship init zsh)"
-eval "$(hermes completion zsh)"
+# zsh 执行 cd xxx 命令后自动执行 ls 列出当前文件
+#chpwd() ls -A
+#chpwd
 
-export NVM_DIR="$HOME/.nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
-[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
+######################
+# 工具补全（注意要放在 compinit 之后）
+# eval "$(starship init zsh)"
+
+# rust
+. "$HOME/.cargo/env"
+
+# Hermes Agent — ensure ~/.local/bin is on PATH
+export PATH="$HOME/.local/bin:$PATH"
+
+# Hermes Agent 太慢了，不要它的自动完成了
+#eval "$(hermes completion zsh)"
 
 ```
 
