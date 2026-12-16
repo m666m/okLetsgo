@@ -1809,8 +1809,6 @@ if [[ $_MYPROMPT_OS_TYPE = 'macos' ]]; then
 fi
 
 # 删除 macOS 制造的垃圾文件 ._xxx 和 .Dstore
-
-# 删除 macOS 制造的垃圾文件 ._xxx 和 .Dstore
 rmjunk() {
     find . -type f \( -name ".DS_Store" -o -name "._*" \) -size -10k -print 2>/dev/null
 
