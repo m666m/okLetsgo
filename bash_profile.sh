@@ -46,7 +46,9 @@
 #
 #   三、常用命令的惯用法用别名和函数封装起来，方便日常使用
 #
-#   四、双行彩色命令行提示符，显示当前路径、git分支、python环境名等
+#   四、macOS 下常用操作
+
+#   五、双行彩色命令行提示符，显示当前路径、git分支、python环境名等
 #
 #######################
 # 此部分作为普通脚本的默认头部内容，便于调测运行。
@@ -426,40 +428,40 @@ fi
 
 #######################
 # 功能增强：ssh 命令后面按tab键自动补全 hostname，zsh 有扩展插件不需要
-_comp_ssh_hosts() {
-    # 输出主机名，一行一个
-    local cur config_hosts="" known_hosts="" hosts
-
-    cur="${COMP_WORDS[COMP_CWORD]}"
-
-    [[ -f ~/.ssh/config ]] && config_hosts=$(awk '
-        tolower($1) == "host" {
-            for (i = 2; i <= NF; i++)
-                if ($i !~ /\*/ && !seen[$i]++)
-                    print $i
-        }
-    ' ~/.ssh/config 2>/dev/null)
-
-    [[ -f ~/.ssh/known_hosts ]] && known_hosts=$(awk '
-        !/^\|/ && $1 !~ /^@/ {
-            n = split($1, a, ",")
-            for (i = 1; i <= n; i++) {
-                h = a[i]
-                sub(/^\[/, "", h)
-                sub(/\](:[0-9]+)?$/, "", h)
-                if (h != "" && h !~ /[?*]/)
-                    print h
-            }
-        }
-    ' ~/.ssh/known_hosts 2>/dev/null)
-
-    hosts=$(printf '%s\n%s\n' "$config_hosts" "$known_hosts" | tr -s '[:space:]' '\n' | sed '/^$/d' | sort -u)
-
-    # COMPREPLY=($(compgen -W "$hosts" -- "$cur"))
-    mapfile -t COMPREPLY < <(compgen -W "$hosts" -- "$cur")
-}
-
 if [[ $_MYPROMPT_CURRENT_SHELL != 'zsh' ]]; then
+
+    _comp_ssh_hosts() {
+        # 输出主机名，一行一个
+        local cur config_hosts="" known_hosts="" hosts
+
+        cur="${COMP_WORDS[COMP_CWORD]}"
+
+        [[ -f ~/.ssh/config ]] && config_hosts=$(awk '
+            tolower($1) == "host" {
+                for (i = 2; i <= NF; i++)
+                    if ($i !~ /\*/ && !seen[$i]++)
+                        print $i
+            }
+        ' ~/.ssh/config 2>/dev/null)
+
+        [[ -f ~/.ssh/known_hosts ]] && known_hosts=$(awk '
+            !/^\|/ && $1 !~ /^@/ {
+                n = split($1, a, ",")
+                for (i = 1; i <= n; i++) {
+                    h = a[i]
+                    sub(/^\[/, "", h)
+                    sub(/\](:[0-9]+)?$/, "", h)
+                    if (h != "" && h !~ /[?*]/)
+                        print h
+                }
+            }
+        ' ~/.ssh/known_hosts 2>/dev/null)
+
+        hosts=$(printf '%s\n%s\n' "$config_hosts" "$known_hosts" | tr -s '[:space:]' '\n' | sed '/^$/d' | sort -u)
+
+        # COMPREPLY=($(compgen -W "$hosts" -- "$cur"))
+        mapfile -t COMPREPLY < <(compgen -W "$hosts" -- "$cur")
+    }
 
     # Linux bash 使用配套的 bash-completion 包，按理说应该自动惰性加载，不需要手工操作。
     # 有时候不起作用，强制引用下，依次回落：
@@ -1790,6 +1792,22 @@ if [[ $_MYPROMPT_OS_TYPE = 'windows' ]] && ! grep '^ConPTY=on' ~/.minttyrc >/dev
     alias ping='winpty ping'
 fi
 
+##############################################
+# 四、macOS 下常用操作
+
+if [[ $_MYPROMPT_OS_TYPE = 'macos' ]]; then
+    alias arch86='echo "[快捷执行 x86 架构命令]" >&2; arch -x86_64 '
+    alias archs='echo "[进入 x86 架构的子shell]" >&2; arch -x86_64 zsh'
+    # 快捷执行 x86 架构 brew
+    alias ibrew='arch -x86_64 /usr/local/bin/brew'
+
+    # 下载的文件或自编译的程序默认会添加隔离属性导致拒绝打开，需要手动去除这个属性
+    alias xattrs='echo "[清除指定文件的隔离属性]" >&2; xattr -cr'
+
+    # 突破默认的GPU使用统一内存限制
+    alias mac48GB='echo "[显存优先，48GB 留给系统 6GB 就够了]" >&2;sudo sysctl iogpu.wired_limit_mb=43008'
+fi
+
 # 删除 macOS 制造的垃圾文件 ._xxx 和 .Dstore
 rmjunk() {
     find . -type f \( -name ".DS_Store" -o -name "._*" \) -size -10k -print 2>/dev/null
@@ -1811,19 +1829,8 @@ rmjunk() {
     fi
 }
 
-# macOS 下常用操作
-if [[ $_MYPROMPT_OS_TYPE = 'macos' ]]; then
-    alias arch86='echo "[快捷执行 x86 架构命令]" >&2; arch -x86_64 '
-    alias archs='echo "[进入 x86 架构的子shell]" >&2; arch -x86_64 zsh'
-    # 快捷执行 x86 架构 brew
-    alias ibrew='arch -x86_64 /usr/local/bin/brew'
-
-    # 下载的文件或自编译的程序默认会添加隔离属性导致拒绝打开，需要手动去除这个属性
-    alias xattrs='echo "[清除指定文件的隔离属性]" >&2; xattr -cr '
-fi
-
 ##############################################
-# 四、双行彩色命令行提示符，显示当前路径、git分支、python环境名等
+# 五、双行彩色命令行提示符，显示当前路径、git分支、python环境名等
 # 适用于 Linux bash / Windows git bash(mintty)
 #
 # 效果示例：
