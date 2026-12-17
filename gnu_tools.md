@@ -22102,85 +22102,25 @@ VirtualBox
         https://github.com/openai/tart
             原 https://github.com/cirruslabs 被收购了
 
+    https://computingforgeeks.com/install-tart-macos-linux-vms-apple-silicon/#1
+
 目前只在 github 提供，安装时需要 brew 信任第三方仓库：
 
     https://github.com/cirruslabs/homebrew-cli
 
-    $ brew trust cirruslabs/cli
-    $ brew install cirruslabs/cli/tart
+    # 原 brew install cirruslabs/cli/tart
+    $ brew trust openai/tools
+    $ brew install openai/tools/tart
 
-使用方法
+tart 使用方法
 
     https://tart.run/faq/
 
-tart 可以使用 OCI 镜像仓库的虚拟机镜像，快速创建本地虚拟机。镜像来源详见章节 [ tart 的虚拟机镜像来源]。
+一、[创建 tart 虚拟机]。
 
-一、仅下载虚拟机镜像文件到本地缓存（存储在 ~/.tart/cache/OCIs/ 目录），但不会自动创建一个可直接运行的虚拟机。
+二、日常运行虚拟机
 
-从远程 ghcr.io 下载虚拟机镜像：
-
-    tart pull ghcr.io/cirruslabs/macos-tahoe-base:latest
-
-从本地私有镜像仓库（Docker Registry 2）下载虚拟机镜像：
-
-    tart pull localhost:5000/remoteorg/name:latest
-
-虚拟机镜像的默认保存位置：
-
-    https://tart.run/faq/#vm-location-on-disk
-
-    拉取的远程镜像缓存 ~/.tart/cache/
-
-    本地虚拟机保存位置 ~/.tart/vms/
-
-二、创建虚拟机有两种方式
-
-    注意 macOS 限制最多同时运行 2 个 macOS 虚拟机，运行其它操作系统并不限制虚拟机数量。
-
-1、从虚拟机镜像快速复制一份虚拟机
-
-从远程 OCI 仓库如 ghcr.io 下载虚拟机镜像：
-
-    如果本地缓存已经 `tart pull` 了，会瞬间跳过下载，直接进行创建，速度会非常快
-
-    # 这里指定大一些的磁盘空间，因为默认的磁盘太小，无法安装开发工具
-    $ tart clone --disk-size 80 ghcr.io/cirruslabs/macos-tahoe-base:latest tahoe-base
-
-上面的命令使用虚拟机镜像快速创建了一个虚拟机名为 tahoe-base。
-
-从 OCI 私有仓库的虚拟机镜像创建：
-
-    tart clone localhost:5000/remoteorg/name:latest my-vm
-
-其它 tart clone 命令会自动下载，不需要单独执行 `tart pull`。
-
-2、从 IPSW 固件全新创建一个 macOS 虚拟机(安装操作系统)：
-
-    $ tart create --from-ipsw=latest --disk-size 80 tahoe-base
-    Looking up the latest supported IPSW...
-    Fetching UniversalMac_26.6.2_25G83_Restore.ipsw...
-    100%
-    Installing OS...
-    100%
-
-    # 如果本地之前下载过有缓存可直接利用
-    tart create --from-ipsw ~/.tart/cache/IPSWs/sha256:065abd295a1a456a46c1155217eab92ee95816520ec9aeed83f249f074f68a04.ipsw --disk-size 80 tahoe-base2
-
-这会从 Apple 官方 CDN 下载最新的 macOS IPSW 固件并创建虚拟机，然后你就像装新 Mac 一样，第一次运行虚拟机时，会引导后续的 macOS 安装过程，点击操作即可。
-
-注意苹果官方 IPSW 镜像默认的硬盘空间偏小：
-
-    共 40~50GB 左右，开机后剩余空间 15Gi（系统 12G，用户数据（应用、文档等）6.3G，预启动（引导相关）~6.7Gi，虚拟机内存交换文件 1G，合计 ≈ 26Gi）。安装 xcode-select 会提示空间不足。镜像 macos-tahoe-xcode 预装了开发工具，就比较大了，占用超过60G，但估计剩余空间也不大。
-
-如果建立了虚拟机后需要扩容磁盘：
-
-    先关闭要扩容的虚拟机
-
-    tart set --disk-size 128 my-vm  # 单位是 GB
-
-三、日常运行虚拟机
-
-通常我们需要把宿主机的目录挂载到虚拟机下，以下示例把宿主机目录 ~/src/project 挂载到 macOS 虚拟机：
+通常我们需要把宿主机的目录挂载到虚拟机下，以下示例把宿主机目录 ~/src/project 挂载到名为 tahoe-base 的 macOS 虚拟机：
 
     $ tart run --dir=project:~/src/project tahoe-base
 
@@ -22194,7 +22134,7 @@ tart 可以使用 OCI 镜像仓库的虚拟机镜像，快速创建本地虚拟�
 
 如果建立的是 Linux 虚拟机，默认挂载路径中虚拟机的 '/mnt/share' 目录下。
 
-四、从宿主机访问虚拟机的方式
+三、从宿主机访问虚拟机的方式
 
 运行虚拟机后，会自动弹出一个独立的窗口，显示虚拟机的桌面，这个是原生 GUI 窗口，直接登录操作即可使用。
 
@@ -22220,11 +22160,80 @@ tart 可以使用 OCI 镜像仓库的虚拟机镜像，快速创建本地虚拟�
 
         3、打开终端，执行 `xcode-select install`，会弹出窗口提示确定，这样才会安装常用命令行工具软件。
 
-五、关机
+四、关机
 
 当宿主机开始关机或直接退出Tart应用时，Tart 的默认行为是向虚拟机发出一个停止请求，注意不是现在关机并等待关机完成，而是类似“拔电源”，这是因为 tart 的设计初衷就是优化“一次性”虚拟机的使用场景。如果你需要确保虚拟机内的数据安全，更可靠的做法是在虚拟机内部手动执行关机命令，比如在桌面选择关闭电源，或使用命令行 `sudo shutdown -h now`。
 
-##### tart 的虚拟机镜像来源
+##### 创建 tart 虚拟机
+
+    注意 macOS 限制最多同时运行 2 个 macOS 虚拟机，运行其它操作系统并不限制虚拟机数量。
+
+一、使用 OCI 镜像仓库，从虚拟机镜像快速创建本地虚拟机。
+
+tart 可以使用 OCI 镜像仓库的虚拟机镜像，快速创建本地虚拟机。
+
+虚拟机镜像的默认保存位置：
+
+    https://tart.run/faq/#vm-location-on-disk
+
+    拉取的远程镜像缓存 ~/.tart/cache/OCIs/
+
+    本地虚拟机保存位置 ~/.tart/vms/
+
+镜像来源见章节 [tart 的虚拟机镜像来源]。
+
+使用 `tart clone` 下载并从虚拟机镜像复制一份虚拟机，命名为 tahoe-base：
+
+    # 如果本地缓存已经 `tart pull` 过了，会瞬间跳过下载，直接进行创建，速度会非常快
+    # 注意最好指定大一些的磁盘空间，因为默认的磁盘太小，无法安装开发工具，
+    # 镜像 macos-tahoe-xcode 预装了开发工具，就比较大了，占用超过60G，但估计剩余空间也不大
+    $ tart clone --disk-size 80 ghcr.io/cirruslabs/macos-tahoe-base:latest tahoe-base
+
+    # 从 OCI 私有仓库的虚拟机镜像复制一份虚拟机
+    $ tart clone localhost:5000/remoteorg/name:latest my-vm
+
+复制虚拟机是安装好的，启动虚拟机即可使用。
+
+另外可以使用 `tart pull` 仅下载虚拟机镜像文件到本地缓存。注意这个命令只是下载镜像，不会自动创建一个可直接运行的虚拟机：
+
+    # macOS 26: macos-tahoe-base:latest
+    tart pull ghcr.io/cirruslabs/macos-golden-gate-base:latest
+
+    # 从本地私有镜像仓库（Docker Registry 2）下载虚拟机镜像
+    tart pull localhost:5000/remoteorg/name:latest
+
+二、从 Apple 官方 CDN 下载最新的 macOS IPSW 固件并创建虚拟机
+
+`tart create --from-ipsw` 从 IPSW 固件全新创建一个 macOS 虚拟机：
+
+    $ tart create --from-ipsw=latest --disk-size 80 tahoe-base
+    Looking up the latest supported IPSW...
+    Fetching UniversalMac_26.6.2_25G83_Restore.ipsw...
+    100%
+    Installing OS...
+    100%
+
+    # 如果本地之前下载过有缓存可直接利用
+    tart create --from-ipsw ~/.tart/cache/IPSWs/sha256:065abd295a1a456a46c1155217eab92ee95816520ec9aeed83f249f074f68a04.ipsw --disk-size 80 tahoe-base2
+
+    # macOS 27
+    tart create macos27 --from-ipsw https://updates.cdn-apple.com/2026FallFCS/c202a724-db7e-4d56-917b-110aa0226507/UniversalMac_27.2.1_26B131_Restore.ipsw
+
+这里的 create 是全新安装操作系统，第一次运行虚拟机时会引导后续的 macOS 安装过程，点击操作即可。
+
+注意苹果官方 IPSW 镜像默认的硬盘空间也偏小：
+
+    共 40~50GB 左右，开机后剩余空间 15Gi（系统 12G，用户数据（应用、文档等）6.3G，预启动（引导相关）~6.7Gi，虚拟机内存交换文件 1G，合计 ≈ 26Gi）。安装 xcode-select 会提示空间不足。
+
+在建立了虚拟机后还需要扩容磁盘：
+
+    先关闭要扩容的虚拟机
+
+    tart set --disk-size 128 my-vm  # 单位是 GB
+
+###### tart 的虚拟机镜像来源
+
+目前 Tart 的代码仓库和 Homebrew 安装源已经迁移到了 OpenAI 名下，但是 ghcr.io/cirruslabs 命名空间没迁移。
 
 tart 利用了 OCI 仓库可以上传下载虚拟机镜像。官方镜像（由 OpenAI Cirrus Labs 维护），所有镜像都托管在 ghcr.io/cirruslabs/ 下，可查询列表：
 
@@ -22452,6 +22461,28 @@ Tart 虚拟机支持快照功能。
 总的来说，Tart 通过“挂起”和“克隆”的组合拳，提供了一套高效、实用的快照工作流，特别适合需要快速复制和并行测试的场景。
 
 ##### CI 工作流使用
+
+宿主机先做个调整：
+
+    macOS 自带的 DHCP 服务器默认给每台虚拟机分配的 IP 租约是 86,400 秒（1 天）。如果你每天频繁地启停大量 VM，租约来不及释放，就可能把可用的 IP 地址池（约 253 个）耗尽，出现新 VM 拿不到 IP 的情况。
+
+        偶尔跑一两个 VM：不需要，默认设置完全够用。
+
+        每天跑大量 VM（比如 CI 场景）：建议执行，避免 DHCP 地址耗尽。
+
+        如果你使用 Softnet（tart run --net-softnet），Tart 会自动规避这个问题，也不需要执行。
+
+        把默认租约时间从 1 天缩短到 600 秒（10 分钟）：
+
+            sudo defaults write /Library/Preferences/SystemConfiguration/com.apple.InternetSharing.default.plist bootpd -dict DHCPLeaseTimeSecs -int 600
+
+        这个设置会持久化，重启后仍然有效，每台宿主机通常只需要执行一次。
+
+            如果执行后新 VM 仍然拿不到 IP，可能是 /var/db/dhcpd_leases 里已经堆积了大量旧租约，可以删掉让它重建：
+
+                sudo rm /var/db/dhcpd_leases
+
+            下次 tart run 时这个文件会自动重新生成。
 
 Tart 本来是 Cirrus Labs 的 CI 工作流，为了配套的自动化编译环境搞的，Tart 的一切操作都通过 `tart` 命令完成，非常便于编写脚本，集成到你的开发或 CI/CD 工作流中，或者给 Agent 提供一个隔离的运行环境。
 
