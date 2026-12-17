@@ -22112,13 +22112,17 @@ VirtualBox
     $ brew trust openai/tools
     $ brew install openai/tools/tart
 
-tart 使用方法
+tart 使用指南
 
     https://tart.run/faq/
 
 一、[创建 tart 虚拟机]。
 
 二、日常运行虚拟机
+
+    macOS 限制最多同时运行 2 个 macOS 虚拟机，运行其它操作系统并不限制虚拟机数量。
+
+    Tart 虚拟机默认的运行配置是 2 CPUs 4 GB 内存 1024x768 分辨率，可使用 `tart set` 命令更改。
 
 通常我们需要把宿主机的目录挂载到虚拟机下，以下示例把宿主机目录 ~/src/project 挂载到名为 tahoe-base 的 macOS 虚拟机：
 
@@ -22131,6 +22135,8 @@ tart 使用方法
     sudo umount "/Volumes/My Shared Files"
     mkdir ~/workspace
     mount_virtiofs com.apple.virtio-fs.automount ~/workspace
+
+    实际体验很差，详见 [Apple 的 virtiofs 缓存机制缺陷]。
 
 如果建立的是 Linux 虚拟机，默认挂载路径中虚拟机的 '/mnt/share' 目录下。
 
@@ -22166,11 +22172,9 @@ tart 使用方法
 
 ##### 创建 tart 虚拟机
 
-    注意 macOS 限制最多同时运行 2 个 macOS 虚拟机，运行其它操作系统并不限制虚拟机数量。
+镜像文件名使用的是 macOS 版本的代号，比如 macOS 26 版本代号 tahoe，macOS 27 版本代号 golden gate，即ghcr.io/cirruslabs/macos-golden-gate-base:latest 。
 
 一、使用 OCI 镜像仓库，从虚拟机镜像快速创建本地虚拟机。
-
-tart 可以使用 OCI 镜像仓库的虚拟机镜像，快速创建本地虚拟机。
 
 虚拟机镜像的默认保存位置：
 
@@ -22202,10 +22206,13 @@ tart 可以使用 OCI 镜像仓库的虚拟机镜像，快速创建本地虚拟�
     # 从本地私有镜像仓库（Docker Registry 2）下载虚拟机镜像
     tart pull localhost:5000/remoteorg/name:latest
 
-二、从 Apple 官方 CDN 下载最新的 macOS IPSW 固件并创建虚拟机
+二、从 Apple 官方 CDN 下载 macOS IPSW 固件并创建虚拟机（全新安装操作系统）。
 
-`tart create --from-ipsw` 从 IPSW 固件全新创建一个 macOS 虚拟机：
+    社区收集 IPSW 固件的网站 https://ipsw.me/Mac17,13/
 
+使用 `tart create --from-ipsw` 从 IPSW 固件全新创建一个 macOS 虚拟机：
+
+    # 不指定版本用 latest 则安装最新版本，2026年是 macOS 26 tahoe
     $ tart create --from-ipsw=latest --disk-size 80 tahoe-base
     Looking up the latest supported IPSW...
     Fetching UniversalMac_26.6.2_25G83_Restore.ipsw...
@@ -22216,8 +22223,11 @@ tart 可以使用 OCI 镜像仓库的虚拟机镜像，快速创建本地虚拟�
     # 如果本地之前下载过有缓存可直接利用
     tart create --from-ipsw ~/.tart/cache/IPSWs/sha256:065abd295a1a456a46c1155217eab92ee95816520ec9aeed83f249f074f68a04.ipsw --disk-size 80 tahoe-base2
 
-    # macOS 27
+    # 2027年就是 macOS 27 golden gate
     tart create macos27 --from-ipsw https://updates.cdn-apple.com/2026FallFCS/c202a724-db7e-4d56-917b-110aa0226507/UniversalMac_27.2.1_26B131_Restore.ipsw
+
+    # 可以先用下载工具下载到本地，再指定本地路径安装
+    tart create macos27 --from-ipsw ~/Downloads/macos27.ipsw
 
 这里的 create 是全新安装操作系统，第一次运行虚拟机时会引导后续的 macOS 安装过程，点击操作即可。
 
@@ -22233,15 +22243,17 @@ tart 可以使用 OCI 镜像仓库的虚拟机镜像，快速创建本地虚拟�
 
 ###### tart 的虚拟机镜像来源
 
-目前 Tart 的代码仓库和 Homebrew 安装源已经迁移到了 OpenAI 名下，但是 ghcr.io/cirruslabs 命名空间没迁移。
-
 tart 利用了 OCI 仓库可以上传下载虚拟机镜像。官方镜像（由 OpenAI Cirrus Labs 维护），所有镜像都托管在 ghcr.io/cirruslabs/ 下，可查询列表：
 
     macOS https://github.com/orgs/cirruslabs/packages?tab=packages&q=macos-
 
     Linux https://github.com/orgs/cirruslabs/packages?repo_name=linux-image-templates
 
-    预装软件清单：https://github.com/cirruslabs/macos-image-templates/blob/main/templates/base.pkr.hcl
+目前 Tart 的代码仓库和 Homebrew 安装源已经迁移到了 OpenAI 名下，但是 ghcr.io/cirruslabs 命名空间没迁移。
+
+预装软件清单：
+
+    https://github.com/cirruslabs/macos-image-templates/blob/main/templates/base.pkr.hcl
 
     镜像变体    预装内容    适用场景
     ------------------------------
@@ -22253,8 +22265,6 @@ tart 利用了 OCI 仓库可以上传下载虚拟机镜像。官方镜像（由 
 
     macos-runner:tahoe    预装了多个版本的 Xcode，并集成了 xcodes 工具方便切换。    CI/CD 流水线，需要灵活测试不同 Xcode 版本的项目。
 
-Tart 虚拟机默认的运行配置是 2 CPUs 4 GB 内存 1024x768 分辨率，可使用 `tart set` 命令更改。
-
 如果想使用除了 cirruslabs 之外的第三方镜像，在公共 OCI 仓库中，使用 “tart” 或 “cirruslabs” 或 “macos” 等关键词进行搜索，也可能找到社区分享的镜像。
 
 ##### 创建一个名为 ubuntu-vm 的虚拟机
@@ -22265,7 +22275,8 @@ Tart 虚拟机默认的运行配置是 2 CPUs 4 GB 内存 1024x768 分辨率，�
 
 默认磁盘大小为 20 GB，需要扩展：
 
-    tart set ubuntu-vm --disk-size 50
+    # 顺手调整下cpu和内存，这个版本是无桌面的纯命令行，很节约系统资源
+    tart set ubuntu-vm --cpu 2 --memory 2048 --disk-size 50
 
 clone 命令会自动先 pull，用完后会自动清理，如果还需要再建立虚拟机，可以基于现有的虚拟机建立（因为是基于 COW 的速度会非常快）：
 
@@ -22325,7 +22336,7 @@ tart 使用的 Apple 虚拟化框架 Virtualization.Framework 的 virtiofs 问�
 
     虚拟机内偶发读写共享文件失败，比如 ls 可以看到文件但是 vi 无法打开。解决办法也简单，ssh 退出登录重新读写文件就没问题了。。。
 
-    虚拟机运行后，不要同时做宿主机下读写共享文件夹，会导致虚拟机内的共享文件出现错误内容。
+    虚拟机运行后，不要同时在宿主机下读写共享文件夹，会导致虚拟机内的共享文件出现错误内容。
 
 建议使用 nfs/smb/sshfs 等共享方式。
 
