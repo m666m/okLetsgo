@@ -22562,6 +22562,8 @@ task:
     提供预配置的虚拟机镜像，适合开发和测试场景
         https://mac.getutm.app/gallery/
 
+    https://computingforgeeks.com/utm-macos-vm-apple-silicon/
+
     目前文件夹共享的方式比较弱
 
         Windows 虚拟机不支持 virtiofs，仅 WebDAV，建议使用 SAMBA 共享代替 https://docs.getutm.app/guest-support/sharing/directory/
@@ -22569,6 +22571,10 @@ task:
         Linux 虚拟机不支持 virtiofs，只支持 virtfs https://docs.getutm.app/guest-support/linux/#virtfs
 
 UTM 基于 QEMU 和 Apple Hypervisor，支持 Apple Silicon 和 Intel 芯片，可运行 x86/ARM 架构的 Windows 11。通过安装客户机工具可提升显示效果，但整体性能略低于 Parallels 和 VMware。
+
+不要安装最新版，UTM 各个版本基本都是不稳定的：
+
+    目前比较稳定的 UTM 版本是 4.6.4，Windows 虚拟机开机启动报错也可以正常加载 Windows 进行启动。
 
 UTM 创建虚拟机时要从两种运行方式中进行选择：
 
@@ -22595,11 +22601,9 @@ Windows 虚拟机务必安装客户机工具，这样桌面操作的流畅感才
 
     最大的惊喜是 Windows 11 ARM 版开机只占用 2.2GB 内存，默认 4GB 足够了。
 
-    填坑:
+填坑:
 
-        开机后提示 failed to load boot001 。。。，等半天才跳转到 Windows Bootmanager 继续，后来直接无法启动了： 开机时狂按 ESC 进入 UEFI 界面，选择 Boot Manager，选择启动分区 “Windows Bootmanager”，F10 保存退出。
-
-        目前比较稳定的版本是 4.6.4，开机启动报错也可以正常加载 Windows 进行启动。
+    开机后提示 failed to load boot001 。。。，等半天才跳转到 Windows Bootmanager 继续，后来直接无法启动了： 开机时狂按 ESC 进入 UEFI 界面，选择 Boot Manager，选择启动分区 “Windows Bootmanager”，F10 保存退出。
 
 ### 用 PlayCover 玩 iOS 游戏，原生运行你的手游
 
