@@ -264,7 +264,7 @@ curlgh() {
     fi
 
     # ---------- 第二步：优先从原始地址下载 ----------
-    if curl -fsSL --connect-timeout 10 --max-time 30 --speed-time 15 --speed-limit 1 "$raw_url"; then
+    if curl -fsSL --connect-timeout 10 --max-time 30 --speed-time 15 --speed-limit 1024 "$raw_url"; then
         return 0
     fi
 
@@ -278,7 +278,7 @@ curlgh() {
 
     echo "[curlgh] 原始地址下载失败，尝试 CDN 地址: $cdn_url" >&2
 
-    if curl -fsSL --connect-timeout 10 --max-time 30 --speed-time 15 --speed-limit 1 "$cdn_url"; then
+    if curl -fsSL --connect-timeout 10 --max-time 30 --speed-time 15 --speed-limit 1024 "$cdn_url"; then
         return 0
     else
         echo "[curlgh] CDN 下载也失败了，请自行尝试 https://ghproxy.net/ 下载" >&2
@@ -1159,8 +1159,12 @@ alias ssht='echo "[ssh 连接tart虚拟机]" >&2;ssh uv@$(tart ip tahoe-base)'
 
 # curl
 # 如果在 zsh 下，养成给含 ?、* 等字符的 URL 加引号的习惯，否则会被变量展开。
-alias curls='echo "[curl http-get  不显示服务器返回的错误内容，静默信息不显示进度条，但错误信息打印到屏幕，跟踪重定向，可加 -O 保存到默认文件]" >&2; curl -fsSL'
-alias curld='echo "[curl http-post: curld data url 不显示服务器返回的错误内容，静默信息不显示进度条，但错误信息打印到屏幕]" >&2; curl -fsS -d'
+alias curls='echo "[curl http-get 不显示服务器返回的错误内容，静默信息不显示进度条，但错误信息打印到屏幕，跟踪重定向，可加 -O 保存到默认文件]" >&2; curl -fsSL'
+curld() {
+    [[ $# -eq 2 ]] || { echo "用法: curld <data> <url>" >&2; return 1; }
+    echo "[curl http-post: curld data url 不显示服务器返回的错误内容，静默信息不显示进度条，但错误信息打印到屏幕]" >&2
+    curl -fsS -d "$1" "$2"
+}
 
 # nmap
 alias nmaps='echo "[nmap 指定端口提供了什么类型的服务]" >&2; nmap -sV -p'
