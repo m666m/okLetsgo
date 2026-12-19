@@ -180,7 +180,7 @@ poor_connection() {
     export NVM_NODEJS_ORG_MIRROR="https://npmmirror.com/mirrors/node"
 
     # 加速 npm 所有普通包的下载
-    export NPM_CONFIG_REGISTRY="https://registry.npmmirror.com"
+    export npm_config_registry="https://registry.npmmirror.com"
 
     # 有些 npm 包需要单独设置，比如 Hermes Agent 编译安装桌面版
     # node-gyp (依赖：disturl)用于编译原生模块，加速 Node.js 源码和头文件的下载
@@ -1772,23 +1772,24 @@ dboxstop() {
     done
 }
 
-# Windows git bash
-# 使 mintty 下执行普通的 Windows 控制台程序，用 winpty 辅助可以正常显示
-# 如果你的终端软件开启了 ConPTY=on 选项则不需要这个辅助，暂无法在脚本中判断。
-# 适用于 Windows git bash(mintty.exe) 等 Windows 下的终端软件
-if [[ $_MYPROMPT_OS_TYPE = 'windows' ]] && ! grep '^ConPTY=on' ~/.minttyrc >/dev/null 2>&1; then
-    alias python="winpty python"
-    alias ipython="winpty ipython"
-    alias mysql="winpty mysql"
-    alias psql="winpty psql"
-    alias redis-cli="winpty redis-cli"
-    alias node="winpty node"
-    alias vue='winpty vue'
-
-    # 其实 Windows 的 cmd 字符程序都可以在 bash 下用 winpty 来调用
-    # 在这里做 alias 就可以
-    alias ping='winpty ping'
-fi
+# 适用于 Windows git bash(mintty.exe) 等 Windows 下的终端软件，
+# 在 mintty 下执行普通的 Windows 控制台程序，用 winpty 辅助可以正常显示。
+# 缺点是 python -m xxx.py 等场合不是交互式的，用了 winpty 中转反而会有显示问题。
+# mintty 开启了 ConPTY=on 选项则不需要这个辅助。
+# 目前 Windows 已经比较完美的实现了 ConPTY，终端软件支持输出到 ConPTY 即可，这里仅保留备查。
+# if [[ $_MYPROMPT_OS_TYPE = 'windows' ]] && ! grep '^ConPTY=on' ~/.minttyrc >/dev/null 2>&1; then
+#     alias python="winpty python"
+#     alias ipython="winpty ipython"
+#     alias mysql="winpty mysql"
+#     alias psql="winpty psql"
+#     alias redis-cli="winpty redis-cli"
+#     alias node="winpty node"
+#     alias vue='winpty vue'
+#
+#     # 其实 Windows 的 cmd 字符程序都可以在 bash 下用 winpty 来调用
+#     # 在这里做 alias 就可以
+#     alias ping='winpty ping'
+# fi
 
 ##############################################
 # 四、macOS 下常用操作
