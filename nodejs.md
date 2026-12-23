@@ -376,7 +376,29 @@ nvm 与 npm 的关系：
             └── 项目里的包管理器（npm / pnpm / yarn 选一个）
                 └── 下载项目依赖
 
-每个 Node 版本都自带一个对应版本的 npm。当你用 nvm use 26 切到 Node 26 时，npm 也跟着变成 Node 26 捆绑的那个版本。但 pnpm 和 yarn 是独立安装的第三方工具，它们可以跨 Node 版本存在——你可以在 nvm 的不同 Node 版本下都用同一个 pnpm，也可以让 Corepack 按项目要求自动切换 pnpm 版本。
+注意 nvm 下没有全局概念了，只有你当前选定版本的全局这个概念：
+
+    每个 Node 版本都是隔离的目录，你安装软件也是在这个版本目录下的。比如当你用 nvm use 26 切到 Node 26 时，npm 也跟着变成 Node 26 捆绑的那个版本。
+
+    使用 lts、default、27 等标签，其实只是指向某个 node 版本的目录。
+
+    pnpm 和 yarn 是独立安装的第三方工具，它们可以跨 Node 版本存在——你可以在 nvm 的不同 Node 版本下都用同一个 pnpm，也可以让 Corepack 按项目要求自动切换 pnpm 版本。
+
+所以你使用的软件如果想升级node后继续使用，必须执行一次迁移命令：
+
+    # 假设原来你安装的node版本是 v26.14.0，现在你想使用 v26.15.0
+
+    # 其实 nvm 管理的 node 不存在升级这个概念，就是你安装一个指定版本，然后设置 default 别名给他即可，作为默认执行 node 时的版本。
+    nvm install v26.15.0
+    nvm alias default v26.15.0
+
+    # 1. 先切换到目标版本（新版本）
+    nvm use v26.15.0
+    # 2. 然后从旧版本 v26.14.0 迁移全局包到当前版本
+    nvm reinstall-packages v26.14.0
+
+    # 或者在安装新版本时一并迁移
+    nvm install v26.15.0 --reinstall-packages-from=v26.14.0
 
 安装 nvm
 
