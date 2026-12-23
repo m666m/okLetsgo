@@ -184,7 +184,7 @@ poor_connection() {
 
     # 有些 npm 包需要单独设置，比如 Hermes Agent 编译安装桌面版
     # node-gyp (依赖：disturl)用于编译原生模块，加速 Node.js 源码和头文件的下载
-    export npm_config_disturl="https://npmmirror.com/mirrors/node/"
+    export npm_config_node_mirror="https://npmmirror.com/mirrors/node/"
     # Electron 镜像：加速 Electron 预编译二进制文件的下载
     export ELECTRON_MIRROR="https://npmmirror.com/mirrors/electron/"
 
