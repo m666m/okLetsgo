@@ -22116,65 +22116,11 @@ tart 使用指南
 
     https://tart.run/faq/
 
-一、[创建 tart 虚拟机]。
-
-二、日常运行虚拟机
-
-    macOS 限制最多同时运行 2 个 macOS 虚拟机，运行其它操作系统并不限制虚拟机数量。
-
-    Tart 虚拟机默认的运行配置是 2 CPUs 4 GB 内存 1024x768 分辨率，可使用 `tart set` 命令更改。
-
-通常我们需要把宿主机的目录挂载到虚拟机下，以下示例把宿主机目录 ~/src/project 挂载到名为 tahoe-base 的 macOS 虚拟机：
-
-    $ tart run --dir=project:~/src/project tahoe-base
-
-命令运行后，会弹出一个窗口，显示虚拟机的操作系统界面，点击操作即可。
-
-默认会挂载到 macOS 虚拟机的 '/Volumes/My Shared Files' 目录下，上例中是 project 目录，可以给默认目录换个地方：
-
-    sudo umount "/Volumes/My Shared Files"
-    mkdir ~/workspace
-    mount_virtiofs com.apple.virtio-fs.automount ~/workspace
-
-    实际体验很差，详见 [Apple 的 virtiofs 缓存机制缺陷]。
-
-如果建立的是 Linux 虚拟机，默认挂载路径中虚拟机的 '/mnt/share' 目录下。
-
-三、从宿主机访问虚拟机的方式
-
-运行虚拟机后，会自动弹出一个独立的窗口，显示虚拟机的桌面，这个是原生 GUI 窗口，直接登录操作即可使用。
-
-如果是 Linux 虚拟机可以使用 X11 转发，在 macOS 宿主机上显示其中的个别图形应用（而不是整个桌面）。
-
-    在 macOS 上安装 XQuartz，然后通过 SSH 的 -X 参数连接到虚拟机。之后在 SSH 会话中启动的图形化程序（如文本编辑器 mousepad），其界面就会直接显示在你的 macOS 桌面上
-
-图形环境也支持 VNC 远程桌面的方式，当虚拟机运行时，Tart 会生成一个临时的 VNC 连接地址和密码（如 `vnc://:<password>@127.0.0.1:<port>`。
-
-从宿主机 ssh 以命令行方式访问虚拟机：
-
-    $ ssh admin@$(tart ip tahoe-base)
-
-    首次使用前需要进入虚拟机的 macOS 桌面环境进行设置：
-
-        1、设置开机自动登录
-
-            macOS 虚拟机启动后会提示登录桌面用户，这是因为 macos 默认会启用文件保险箱功能加密硬盘，必须让用户登录一次桌面才能使用（后续锁屏也不会再有影响了）。如果嫌麻烦，可以进入虚拟机取消即可：“系统设置” -> “隐私与安全性”  -> “文件保险箱” -> 点击 “关闭” (Turn Off)，输入管理员账户的密码以确认，然后等一阵就可以看到这个开关变成关闭状态了。等效命令 `sudo fdesetup disable`。
-
-        2、开启 sshd 服务
-
-            系统设置 -> 通用 -> 共享 -> 远程登录：点击 ！ 图标，勾选“远程登录：打开”
-
-        3、打开终端，执行 `xcode-select install`，会弹出窗口提示确定，这样才会安装常用命令行工具软件。
-
-四、关机
-
-当宿主机开始关机或直接退出Tart应用时，Tart 的默认行为是向虚拟机发出一个停止请求，注意不是现在关机并等待关机完成，而是类似“拔电源”，这是因为 tart 的设计初衷就是优化“一次性”虚拟机的使用场景。如果你需要确保虚拟机内的数据安全，更可靠的做法是在虚拟机内部手动执行关机命令，比如在桌面选择关闭电源，或使用命令行 `sudo shutdown -h now`。
-
 ##### 创建 tart 虚拟机
 
 镜像文件名使用的是 macOS 版本的代号，比如 macOS 26 版本代号 tahoe，macOS 27 版本代号 golden gate，即ghcr.io/cirruslabs/macos-golden-gate-base:latest 。
 
-一、使用 OCI 镜像仓库，从虚拟机镜像快速创建本地虚拟机。
+一、使用 OCI 镜像仓库，从虚拟机镜像快速创建（克隆）本地虚拟机。
 
 虚拟机镜像的默认保存位置：
 
@@ -22186,17 +22132,17 @@ tart 使用指南
 
 镜像来源见章节 [tart 的虚拟机镜像来源]。
 
-使用 `tart clone` 下载并从虚拟机镜像复制一份虚拟机，命名为 tahoe-base：
+使用 `tart clone` 下载并从虚拟机镜像克隆一份虚拟机，命名为 tahoe-base：
 
     # 如果本地缓存已经 `tart pull` 过了，会瞬间跳过下载，直接进行创建，速度会非常快
-    # 注意最好指定大一些的磁盘空间，因为默认的磁盘太小，无法安装开发工具，
-    # 镜像 macos-tahoe-xcode 预装了开发工具，就比较大了，占用超过60G，但估计剩余空间也不大
-    $ tart clone --disk-size 80 ghcr.io/cirruslabs/macos-tahoe-base:latest tahoe-base
+    $ tart clone ghcr.io/cirruslabs/macos-tahoe-base:latest tahoe-base
 
-    # 从 OCI 私有仓库的虚拟机镜像复制一份虚拟机
+    # 从 OCI 私有仓库的虚拟机镜像克隆一份虚拟机
     $ tart clone localhost:5000/remoteorg/name:latest my-vm
 
-复制虚拟机是安装好的，启动虚拟机即可使用。
+克隆的虚拟机是安装好操作系统的，启动虚拟机即可直接使用。
+
+默认镜像给的可用磁盘空间太小，如果想安装开发工具等需要 [扩展虚拟机磁盘空间]。
 
 另外可以使用 `tart pull` 仅下载虚拟机镜像文件到本地缓存。注意这个命令只是下载镜像，不会自动创建一个可直接运行的虚拟机：
 
@@ -22213,7 +22159,7 @@ tart 使用指南
 使用 `tart create --from-ipsw` 从 IPSW 固件全新创建一个 macOS 虚拟机：
 
     # 不指定版本用 latest 则安装最新版本，2026年是 macOS 26 tahoe
-    $ tart create --from-ipsw=latest --disk-size 80 tahoe-base
+    $ tart create --from-ipsw=latest tahoe-base
     Looking up the latest supported IPSW...
     Fetching UniversalMac_26.6.2_25G83_Restore.ipsw...
     100%
@@ -22221,7 +22167,7 @@ tart 使用指南
     100%
 
     # 如果本地之前下载过有缓存可直接利用
-    tart create --from-ipsw ~/.tart/cache/IPSWs/sha256:065abd295a1a456a46c1155217eab92ee95816520ec9aeed83f249f074f68a04.ipsw --disk-size 80 tahoe-base2
+    tart create --from-ipsw ~/.tart/cache/IPSWs/sha256:065abd295a1a456a46c1155217eab92ee95816520ec9aeed83f249f074f68a04.ipsw tahoe-base2
 
     # 2027年就是 macOS 27 golden gate
     tart create macos27 --from-ipsw https://updates.cdn-apple.com/2026FallFCS/c202a724-db7e-4d56-917b-110aa0226507/UniversalMac_27.2.1_26B131_Restore.ipsw
@@ -22229,21 +22175,13 @@ tart 使用指南
     # 可以先用下载工具下载到本地，再指定本地路径安装
     tart create macos27 --from-ipsw ~/Downloads/macos27.ipsw
 
-这里的 create 是全新安装操作系统，第一次运行虚拟机时会引导后续的 macOS 安装过程，点击操作即可。
+使用的子命令 `create` 是全新创建安装操作系统，第一次运行虚拟机时会引导后续的 macOS 安装过程，点击操作即可。
 
-注意苹果官方 IPSW 镜像默认的硬盘空间也偏小：
-
-    共 40~50GB 左右，开机后剩余空间 15Gi（系统 12G，用户数据（应用、文档等）6.3G，预启动（引导相关）~6.7Gi，虚拟机内存交换文件 1G，合计 ≈ 26Gi）。安装 xcode-select 会提示空间不足。
-
-在建立了虚拟机后还需要扩容磁盘：
-
-    先关闭要扩容的虚拟机
-
-    tart set --disk-size 128 my-vm  # 单位是 GB
+注意苹果官方 IPSW 镜像默认的硬盘空间也偏小，在建立了虚拟机后还需要 [扩展虚拟机磁盘空间]。
 
 ###### tart 的虚拟机镜像来源
 
-tart 利用了 OCI 仓库可以上传下载虚拟机镜像。官方镜像（由 OpenAI Cirrus Labs 维护），所有镜像都托管在 ghcr.io/cirruslabs/ 下，可查询列表：
+1、tart 支持 OCI 仓库可以上传下载虚拟机镜像。其官方镜像（由 OpenAI Cirrus Labs 维护），所有镜像都托管在 ghcr.io/cirruslabs/ 下，可查询列表：
 
     macOS https://github.com/orgs/cirruslabs/packages?tab=packages&q=macos-
 
@@ -22265,18 +22203,117 @@ tart 利用了 OCI 仓库可以上传下载虚拟机镜像。官方镜像（由 
 
     macos-runner:tahoe    预装了多个版本的 Xcode，并集成了 xcodes 工具方便切换。    CI/CD 流水线，需要灵活测试不同 Xcode 版本的项目。
 
-如果想使用除了 cirruslabs 之外的第三方镜像，在公共 OCI 仓库中，使用 “tart” 或 “cirruslabs” 或 “macos” 等关键词进行搜索，也可能找到社区分享的镜像。
+2、可使用苹果官方 IPSW 固件，全新创建虚拟机。
 
-##### 创建一个名为 ubuntu-vm 的虚拟机
+3、如果想使用除了 cirruslabs 之外的第三方镜像，在公共 OCI 仓库中，使用 “tart” 或 “cirruslabs” 或 “macos” 等关键词进行搜索，也可能找到社区分享的镜像。
 
-    tart clone ghcr.io/cirruslabs/ubuntu:latest ubuntu-vm
-        tart clone ghcr.m.daocloud.io/cirruslabs/ubuntu:latest ubuntu-vm
-        tart clone ghcr.nju.edu.cn/cirruslabs/ubuntu:latest ubuntu-vm
+##### 扩展虚拟机磁盘空间
 
-默认磁盘大小为 20 GB，需要扩展：
+tart 官方镜像的磁盘剩余空间都很小，只适合 CI 工具跑脚本用：
 
-    # 顺手调整下cpu和内存，这个版本是无桌面的纯命令行，很节约系统资源
-    tart set ubuntu-vm --cpu 2 --memory 2048 --disk-size 50
+    镜像 macos-tahoe-xcode 预装了完整开发工具 xcode，占用超过60G，其剩余可用空间也不大
+
+    苹果官方 IPSW 镜像共 40~50GB 左右，开机后剩余空间 15Gi（系统 12G，用户数据（应用、文档等）6.3G，预启动（引导相关）~6.7Gi，虚拟机内存交换文件 1G，合计 ≈ 26Gi）。只安装开发工具 xcode 的命令行工具 xcode-select，都会提示空间不足。
+
+0、先关闭要扩容的虚拟机。
+
+1、虚拟机磁盘扩容到 100GB，就运行：
+
+    tart set tahoe-base --disk-size 100  # 单位是 GB
+
+注意：磁盘大小只能增大，不能减小。另外，这个操作只是调整了虚拟磁盘文件的大小上限。
+
+2、虚拟机内部识别新空间（关键步骤）
+
+执行完上面的命令后，重启虚拟机。这时，虚拟机里的 macOS 还不会自动使用新增的空间，你需要手动“通知”系统。
+
+打开虚拟机里的 “终端” (Terminal)，依次执行以下命令：
+
+修复磁盘结构：
+
+    diskutil repairDisk disk0
+
+这条命令会检查并修复磁盘的整体结构，为后续扩容做准备。
+
+将新空间分配给系统卷：
+
+    diskutil apfs resizeContainer disk0s2 0
+
+这是最关键的一步。disk0s2 通常是存放 macOS 系统的 APFS 容器。命令中的 0 表示将容器大小扩展到磁盘上的所有可用空间。
+
+执行完这两条命令后，再次检查虚拟机的存储空间，应该就能看到新增的容量了。
+
+##### 使用 tart 虚拟机
+
+    macOS 限制最多同时运行 2 个 macOS 虚拟机，运行其它操作系统并不限制虚拟机数量。
+
+    Tart 虚拟机默认的运行配置是 2 CPUs 4 GB 内存 1024x768 分辨率，可使用 `tart set` 命令更改。
+
+通常我们需要把宿主机的目录挂载到虚拟机下共享使用，以下示例把宿主机目录 ~/src/project 挂载到名为 tahoe-base 的 macOS 虚拟机：
+
+    $ tart run --dir=project:~/src/project tahoe-base
+
+命令运行后，会弹出一个窗口，显示虚拟机的操作系统登录界面，点击操作即可。
+
+默认会挂载到 macOS 虚拟机的 '/Volumes/My Shared Files' 目录下，上例中是 project 目录，可以给默认目录换个地方：
+
+    sudo umount "/Volumes/My Shared Files"
+    mkdir ~/workspace
+    mount_virtiofs com.apple.virtio-fs.automount ~/workspace
+
+该功能实际体验很差，详见 [共享使用宿主机文件不稳定]。
+
+虚拟机默认不需要关机操作
+
+    当宿主机开始关机或直接退出Tart应用时，Tart 的默认行为是向虚拟机发出一个停止请求，注意不是现在关机并等待关机完成，而是类似“拔电源”，这是因为 tart 的设计初衷就是优化“一次性”虚拟机的使用场景。
+
+    如果你需要确保虚拟机内的数据安全，更可靠的做法是在虚拟机内部手动执行关机操作，比如在桌面选择关闭电源，或使用命令行 `sudo shutdown -h now`。
+
+###### 从宿主机访问虚拟机的方式
+
+1、窗口直接访问虚拟机
+
+运行虚拟机后，会自动弹出一个独立的窗口，显示虚拟机的桌面，这个是原生 GUI 窗口，直接登录操作即可使用。如果没有安装桌面环境，会出现命令行登录的界面。
+
+如果是 Linux 虚拟机可以使用 X11 转发，在 macOS 宿主机上显示其中的个别图形应用（而不是整个桌面）。
+
+    在 macOS 上安装 XQuartz，然后通过 SSH 的 -X 参数连接到虚拟机。之后在 SSH 会话中启动的图形化程序（如文本编辑器 mousepad），其界面就会直接显示在你的 macOS 桌面上
+
+图形环境也支持 VNC 远程桌面的方式，当虚拟机运行时，Tart 会生成一个临时的 VNC 连接地址和密码（如 `vnc://:<password>@127.0.0.1:<port>`。
+
+2、从 ssh 以命令行方式访问虚拟机：
+
+    $ ssh admin@$(tart ip tahoe-base)
+
+首次使用前需要进入虚拟机的 macOS 桌面环境进行设置：
+
+    1、设置开机自动登录
+
+        macOS 虚拟机启动后会提示登录桌面用户，这是因为 macos 默认会启用文件保险箱功能加密硬盘，必须让用户登录一次桌面才能使用（后续锁屏也不会再有影响了）。如果嫌麻烦，可以进入虚拟机取消即可：“系统设置” -> “隐私与安全性”  -> “文件保险箱” -> 点击 “关闭” (Turn Off)，输入管理员账户的密码以确认，然后等一阵就可以看到这个开关变成关闭状态了。等效命令 `sudo fdesetup disable`。
+
+    2、开启 sshd 服务
+
+        系统设置 -> 通用 -> 共享 -> 远程登录：点击 ！ 图标，勾选“远程登录：打开”
+
+    3、打开终端，执行 `xcode-select install`，会弹出窗口提示确定，这样才会安装常用命令行工具软件。
+
+如果是 Linux，见章节 [克隆一个名为 ubuntu-vm 的虚拟机]。
+
+##### 示例：克隆一个名为 ubuntu-vm 的虚拟机
+
+从官方制作的精简镜像（无图形化桌面环境仅保留命令行）克隆一个虚拟机：
+
+    #  ghcr.m.daocloud.io ghcr.nju.edu.cn
+    $ tart clone ghcr.io/cirruslabs/ubuntu:latest ubuntu-vm
+
+顺手调整下cpu和内存，这个版本是无桌面的纯命令行，很节约系统资源
+
+    tart set ubuntu-vm --cpu 2 --memory 2048
+
+    # 查看虚拟机配置
+    $ tart get ubuntu-vm
+    OS    CPU Memory Disk  DiskFormat Size  Display  MACAddress        State
+    linux 4   2048   50 GB raw        16 GB 1024x768 92:31              running
 
 clone 命令会自动先 pull，用完后会自动清理，如果还需要再建立虚拟机，可以基于现有的虚拟机建立（因为是基于 COW 的速度会非常快）：
 
@@ -22284,7 +22321,13 @@ clone 命令会自动先 pull，用完后会自动清理，如果还需要再建
 
     tart set ubuntu-vm2 --random-mac  # 防止 mac 地址重复
 
-首次启动的默认登录用户名和密码均为 admin。出于安全考虑，建议你登录后立即修改密码。
+首次启动
+
+    $ tart run ubuntu-vm
+
+运行该命令会弹出窗口，显示命令行登录界面，默认登录用户名和密码均为 admin。出于安全考虑，登录后立即修改密码：
+
+    passwd admin
 
 初始设置完成后，在虚拟机内执行以下命令启用 ssh 服务，这样以后可以在内网的任意位置 ssh 连接该虚拟机了：
 
@@ -22294,33 +22337,39 @@ clone 命令会自动先 pull，用完后会自动清理，如果还需要再建
 
     sudo systemctl enable ssh --now
 
-精简版没有安装 mDNS 支持，需要自行安装，不然无法使用 主机名.local 连接到局域网机器：
+以后在宿主机用 `tart ip ubuntu-vm` 查看虚拟机 ip 即可 ssh 连接登录了。
 
-    sudo apt update
-    sudo apt install avahi-daemon avahi-utils libnss-mdns
+另外补充几个设置：
 
-精简版镜像默认没有安装图形界面，可以自行安装：
+    精简版没有安装 mDNS 支持，需要自行安装，不然无法使用 hostname.local 地址形式访问：
 
-    sudo apt install ubuntu-desktop
+        sudo apt update
+        sudo apt install avahi-daemon avahi-utils libnss-mdns
 
-日常启动运行虚拟机，挂载你的本地目录即可：
+    精简版镜像默认没有安装图形界面，可以自行安装：
+
+        sudo apt install ubuntu-desktop
+
+日常启动运行虚拟机，可挂载宿主机的目录共享使用：
 
     tart run --dir=www1:~/project1/www ubuntu-vm
 
-Linux 虚拟机下，共享目录会挂载到 /mnt/shared 目录中
+    Linux 虚拟机下，共享目录会挂载到 /mnt/shared 目录中：
 
-    tart run --dir=www1:~/project1/www ubuntu-vm
+        tart run --dir=www1:~/project1/www ubuntu-vm
 
-    使用前需要先手动挂载虚拟文件系统
+        使用前需要先手动挂载虚拟文件系统
 
-        sudo mkdir /mnt/shared
-        sudo mount -t virtiofs com.apple.virtio-fs.automount /mnt/shared
+            sudo mkdir /mnt/shared
+            sudo mount -t virtiofs com.apple.virtio-fs.automount /mnt/shared
 
-    可以加入 /etc/fstab 配置为启动时挂载：
+        可以加入 /etc/fstab 配置为启动时挂载：
 
-        com.apple.virtio-fs.automount /mnt/shared virtiofs rw,relatime 0 0
+            com.apple.virtio-fs.automount /mnt/shared virtiofs rw,relatime 0 0
 
-如果不想使用 tart 官方镜像，可以从 ISO 文件手动安装 ubuntu：
+该功能实际体验很差，详见 [共享使用宿主机文件不稳定]。
+
+如果不想使用 tart 官方制作的精简镜像，可以从 .iso 文件手动全新安装 ubuntu：
 
     tart create --linux ubuntu
 
@@ -22328,17 +22377,17 @@ Linux 虚拟机下，共享目录会挂载到 /mnt/shared 目录中
 
     按照屏幕提示完成安装。系统会引导你完成语言、时区、用户创建等设置。
 
-    日常启动运行虚拟机同上。
+日常启动运行虚拟机同上。
 
-##### Apple 的 virtiofs 缓存机制缺陷
+##### 共享使用宿主机文件不稳定
 
-tart 使用的 Apple 虚拟化框架 Virtualization.Framework 的 virtiofs 问题一直未解决：
+这是 Apple 的 virtiofs 缓存机制缺陷。tart 使用的 Apple 虚拟化框架 Virtualization.Framework，其 virtiofs 问题一直未解决：
 
     虚拟机内偶发读写共享文件失败，比如 ls 可以看到文件但是 vi 无法打开。解决办法也简单，ssh 退出登录重新读写文件就没问题了。。。
 
     虚拟机运行后，不要同时在宿主机下读写共享文件夹，会导致虚拟机内的共享文件出现错误内容。
 
-建议使用 nfs/smb/sshfs 等共享方式。
+如果追求稳定，考虑虚拟机使用 nfs/smb/sshfs 等共享方式。
 
 ##### 安装客户机代理 tart-guest-agent
 
@@ -22451,6 +22500,7 @@ Tart 虚拟机支持快照功能。
 它的快照功能主要通过挂起（Suspend）和克隆（Clone）两个命令组合来实现。这种“快照+克隆”的模式非常适合创建大量一致的测试环境，例如在CI/CD流程中并行运行测试任务。
 
 工作原理与操作步骤
+
 创建“基础快照”：首先，你需要用一个支持挂起的命令来启动虚拟机：`tart run --suspendable <虚拟机名称>`。在虚拟机运行到你满意的状态后，执行 `tart suspend <虚拟机名称>` 命令。这个操作会保存虚拟机当前的内存、磁盘和设备状态，形成一个可恢复的“快照点”。
 
 从快照克隆新虚拟机：当你需要一个和快照状态完全一样的虚拟机时，就使用克隆命令：`tart clone <源虚拟机名称> <新虚拟机名称>`。这个新克隆的虚拟机拥有与原虚拟机完全一致的初始状态，但之后的所有修改都是独立的，互不影响。
@@ -22471,29 +22521,7 @@ Tart 虚拟机支持快照功能。
 
 总的来说，Tart 通过“挂起”和“克隆”的组合拳，提供了一套高效、实用的快照工作流，特别适合需要快速复制和并行测试的场景。
 
-##### CI 工作流使用
-
-宿主机先做个调整：
-
-    macOS 自带的 DHCP 服务器默认给每台虚拟机分配的 IP 租约是 86,400 秒（1 天）。如果你每天频繁地启停大量 VM，租约来不及释放，就可能把可用的 IP 地址池（约 253 个）耗尽，出现新 VM 拿不到 IP 的情况。
-
-        偶尔跑一两个 VM：不需要，默认设置完全够用。
-
-        每天跑大量 VM（比如 CI 场景）：建议执行，避免 DHCP 地址耗尽。
-
-        如果你使用 Softnet（tart run --net-softnet），Tart 会自动规避这个问题，也不需要执行。
-
-        把默认租约时间从 1 天缩短到 600 秒（10 分钟）：
-
-            sudo defaults write /Library/Preferences/SystemConfiguration/com.apple.InternetSharing.default.plist bootpd -dict DHCPLeaseTimeSecs -int 600
-
-        这个设置会持久化，重启后仍然有效，每台宿主机通常只需要执行一次。
-
-            如果执行后新 VM 仍然拿不到 IP，可能是 /var/db/dhcpd_leases 里已经堆积了大量旧租约，可以删掉让它重建：
-
-                sudo rm /var/db/dhcpd_leases
-
-            下次 tart run 时这个文件会自动重新生成。
+##### CI 工作流使用 tart
 
 Tart 本来是 Cirrus Labs 的 CI 工作流，为了配套的自动化编译环境搞的，Tart 的一切操作都通过 `tart` 命令完成，非常便于编写脚本，集成到你的开发或 CI/CD 工作流中，或者给 Agent 提供一个隔离的运行环境。
 
@@ -22524,33 +22552,27 @@ task:
 
 它会自动拉镜像、启动 VM、拷贝工作目录、执行脚本、收集产物。整个流程和 Docker CI 几乎一样顺滑，但跑的是完整的 macOS 环境。
 
-##### 虚拟机磁盘空间不足
+注意宿主机 dhcp 租约问题。
 
-1、虚拟机磁盘扩容到 100GB，就运行：
+macOS 自带的 DHCP 服务器默认给每台虚拟机分配的 IP 租约是 86,400 秒（1 天）。如果你每天频繁地启停大量 VM，租约来不及释放，就可能把可用的 IP 地址池（约 253 个）耗尽，出现新 VM 拿不到 IP 的情况。
 
-    tart set tahoe-base --disk-size 100
+    偶尔跑一两个 VM：不需要，默认设置完全够用。
 
-注意：磁盘大小只能增大，不能减小。另外，这个操作只是调整了虚拟磁盘文件的大小上限。
+    每天跑大量 VM（比如 CI 场景）：建议执行，避免 DHCP 地址耗尽。
 
-2、虚拟机内部识别新空间（关键步骤）
+    如果你使用 Softnet（tart run --net-softnet），Tart 会自动规避这个问题，也不需要执行。
 
-执行完上面的命令后，重启虚拟机。这时，虚拟机里的 macOS 还不会自动使用新增的空间，你需要手动“通知”系统。
+    把默认租约时间从 1 天缩短到 600 秒（10 分钟）：
 
-打开虚拟机里的 “终端” (Terminal)，依次执行以下命令：
+        sudo defaults write /Library/Preferences/SystemConfiguration/com.apple.InternetSharing.default.plist bootpd -dict DHCPLeaseTimeSecs -int 600
 
-修复磁盘结构：
+    这个设置会持久化，重启后仍然有效，每台宿主机通常只需要执行一次。
 
-    diskutil repairDisk disk0
+        如果执行后新 VM 仍然拿不到 IP，可能是 /var/db/dhcpd_leases 里已经堆积了大量旧租约，可以删掉让它重建：
 
-这条命令会检查并修复磁盘的整体结构，为后续扩容做准备。
+            sudo rm /var/db/dhcpd_leases
 
-将新空间分配给系统卷：
-
-    diskutil apfs resizeContainer disk0s2 0
-
-这是最关键的一步。disk0s2 通常是存放 macOS 系统的 APFS 容器。命令中的 0 表示将容器大小扩展到磁盘上的所有可用空间。
-
-执行完这两条命令后，再次检查虚拟机的存储空间，应该就能看到新增的容量了。
+        下次 tart run 时这个文件会自动重新生成。
 
 #### UTM 运行 arm Windows/Linux 虚拟机
 
