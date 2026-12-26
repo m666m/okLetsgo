@@ -1833,7 +1833,7 @@ rmjunk() {
     esac
 
     find . -type f \( -name ".DS_Store" -o -name "._*" \) -size -10k -delete 2>/dev/null
-    echo "✅ 已全部删除"
+    echo "✅ 已执行删除命令，如果失败请检查文件属主和权限"
 }
 
 ##############################################
