@@ -816,8 +816,6 @@ las() {
     fi
 
     if [ $noexpand -eq 0 ] && [ $# -eq 1 ] && [ -d "$1" ]; then
-        # 单一目录：用 find 展开（GNU/BSD 通用，自动含隐藏文件）
-        # -H 让符号链接参数按目录处理，和 [ -d ] 判断保持一致
         local x
         while IFS= read -r -d '' x; do
             files+=("$x")
@@ -833,11 +831,9 @@ las() {
     local f a c
     for f in "${files[@]}"; do
         if [ $is_darwin -eq 1 ]; then
-            # macOS：ls -lO 第 5 字段（BSD 文件标志）
             a=$(ls -ldO -- "$f" 2>/dev/null | awk 'NR==1{print $5}')
             { [ -z "$a" ] || [ "$a" = "-" ]; } && a="-"
         else
-            # Linux：lsattr 的 ext 属性
             a=$(lsattr -d -- "$f" 2>/dev/null | awk 'NR==1{print $1}')
             [ -z "$a" ] && a="----------------"
         fi
@@ -852,7 +848,30 @@ las() {
         fi
     done
 
-    # ---- 打印 ----
+    # ---- 表头 ----
+    local ha hc
+    if [ $is_darwin -eq 1 ]; then
+        ha="FileFlags"
+    else
+        ha="lsattr:(i)mmutable (a)ppend..."
+    fi
+    # 表头可能比数据宽，先撑开列宽，保证数据行仍能对齐
+    [ ${#ha} -gt $wa ] && wa=${#ha}
+
+    local sep_a sep_c
+    sep_a=$(printf '%*s' "$wa" '' | tr ' ' '-')
+    if [ $has_selinux -eq 1 ]; then
+        hc="SELinuxContext"
+        [ ${#hc} -gt $wcol ] && wcol=${#hc}
+        sep_c=$(printf '%*s' "$wcol" '' | tr ' ' '-')
+        printf '%-*s  %-*s  %s\n' "$wa" "$ha" "$wcol" "$hc" "ls -ldh"
+        printf '%s  %s  %s\n'       "$sep_a"  "$sep_c"  "-------"
+    else
+        printf '%-*s  %s\n' "$wa" "$ha" "ls -ldh"
+        printf '%s  %s\n'   "$sep_a"  "-------"
+    fi
+
+    # ---- 打印数据 ----
     local i=0 line
     for f in "${files[@]}"; do
         line=$(ls -ldh -- "$f" 2>/dev/null)
