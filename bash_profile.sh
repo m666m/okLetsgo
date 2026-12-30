@@ -187,6 +187,8 @@ poor_connection() {
     export npm_config_node_mirror="https://npmmirror.com/mirrors/node/"
     # Electron 镜像：加速 Electron 预编译二进制文件的下载
     export ELECTRON_MIRROR="https://npmmirror.com/mirrors/electron/"
+    # Playwright 用于 Hermes Agent 等 ai 辅助工具
+    export PLAYWRIGHT_DOWNLOAD_HOST=https://cdn.npmmirror.com/binaries/playwright
 
     # rust
     export RUSTUP_UPDATE_ROOT=https://mirrors.tuna.tsinghua.edu.cn/rustup/rustup
