@@ -7530,6 +7530,12 @@ tar 命令的选项及参数有几种写法，注意区别：
         # 恢复
         $ sudo tar -xpzf /mnt/home_backup.tar.gz -C /home/
 
+    # macOS 有特殊元信息加入了打包文件：
+
+    Linux 解压：tar -xzf ... 如果归档已经带了元数据且你不想看到警告，添加--warning=no-unknown-keyword 屏蔽
+
+    可以在 macOS 打包时加参数避免添加无用的元数据：tar --no-mac-metadata --no-xattrs --no-fflags -czf ...
+
 .gz 文件
 
     gzip 工具压缩，生成同名文件，后缀.gz，原文件默认删除，除非使用 -k 参数保留
